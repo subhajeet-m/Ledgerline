@@ -22,6 +22,7 @@ model User{
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   wallet Wallet?
   refreshTokens RefreshToken[]
+  apitokens ApiToken[]
 }
 
 model Wallet{
@@ -54,4 +55,19 @@ model Transaction{
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   @@index([senderWalletId])
   @@index([receiverWalletId])
+}
+
+model ApiToken{
+  id Int @id @default(autoincrement())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId Int
+  name String
+  prefix String
+  tokenHash String @unique
+  scopes String[]
+  expiresAt DateTime @db.Timestamptz(6)
+  revokedAt DateTime? @db.Timestamptz(6)
+  lastUsedAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  @@index([userId])
 }

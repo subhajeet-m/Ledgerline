@@ -1,0 +1,34 @@
+import { createApiToken } from "@/lib/apiToken";
+import { getSession } from "@/lib/session";
+import { createTokenSchema } from "@/lib/validation/token.schema";
+import { ApiErrorResponse } from "@/types";
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+
+export async function POST(req: NextRequest){
+    const session = await getSession();
+    if(!session)
+        return NextResponse.json({error: "Unauthorized session"}, {status: 401});
+
+    let body;
+    try{
+        body = await req.json();
+    }
+    catch{
+        return NextResponse.json({error: "Invalid request body"}, {status: 400});
+    }
+
+    const validation = createTokenSchema.safeParse(body);
+    if(!validation.success){
+        const flattenedError = z.flattenError(validation.error);
+        return NextResponse.json<ApiErrorResponse>({
+            error: "Please enter valid details",
+            fieldErrors: flattenedError.fieldErrors
+        }, {status: 400});
+    }
+
+    const created = await createApiToken(session.userId, validation.data.name);
+
+    // no-store: this response carries the raw token, which is shown once and must never be cached
+    return NextResponse.json(created, {status: 201, headers: {"Cache-Control": "no-store"}});
+}
