@@ -1,11 +1,17 @@
 import { Decimal } from "@prisma/client/runtime/client";
 import { prisma } from "./prisma";
 
+// Thrown only when a transfer was refused and no money moved. Any other error from
+// executeTransfer (e.g. the connection dropping during commit) leaves the outcome unknown.
+export class TransferError extends Error {
+    name = "TransferError";
+}
+
 export async function executeTransfer(senderWalletId: number, receiverWalletId: number, amount: Decimal){
     if(senderWalletId === receiverWalletId)
-        throw new Error("Sending to yourself is not allowed");
+        throw new TransferError("Sending to yourself is not allowed");
     if(amount.lte(0))
-        throw new Error("Transfer amount needs to be more than 0");
+        throw new TransferError("Transfer amount needs to be more than 0");
 
     const [fromId, toId] = [senderWalletId, receiverWalletId].sort((a, b)=>a-b);
 
@@ -16,7 +22,7 @@ export async function executeTransfer(senderWalletId: number, receiverWalletId: 
         const sender = await tx.wallet.findUniqueOrThrow({where: {id: senderWalletId}});
 
         if(sender.balance.lt(amount))
-            throw new Error("Insufficient balance");
+            throw new TransferError("Insufficient balance");
 
         await tx.wallet.update({
             where: {id: senderWalletId},
