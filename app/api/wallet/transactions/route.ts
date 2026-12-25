@@ -52,6 +52,8 @@ export async function GET(req: NextRequest){
 
     const serialized = transactions.map((tx) => ({
         id: tx.id,
+        // Saves API clients from having to know the user's own wallet ID
+        direction: tx.senderWalletId===wallet.id? "sent": "received",
         senderWalletId: tx.senderWalletId,
         receiverWalletId: tx.receiverWalletId,
         amount: tx.amount.toString(),

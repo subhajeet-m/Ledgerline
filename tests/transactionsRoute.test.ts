@@ -31,14 +31,14 @@ beforeEach(() => {
 });
 
 describe("without filters", () => {
-    it("returns the user's latest 15, in the same shape as before", async () => {
+    it("returns the user's latest 15, newest first", async () => {
         mocks.findMany.mockResolvedValue(makeRows(15));
 
         const res = await list();
         expect(res.status).toBe(200);
         const body = await res.json();
         expect(body.transactions[0]).toEqual({
-            id: 100, senderWalletId: WALLET, receiverWalletId: 22, amount: "5.00",
+            id: 100, direction: "sent", senderWalletId: WALLET, receiverWalletId: 22, amount: "5.00",
             createdAt: "2026-12-01T10:00:00.000Z", senderName: "Me", receiverName: "Priya",
         });
         expect(body.nextCursor).toBe(86);
@@ -48,6 +48,14 @@ describe("without filters", () => {
             OR: [{ senderWalletId: WALLET }, { receiverWalletId: WALLET }], id: {}, createdAt: {},
         });
         expect([take, orderBy]).toEqual([15, { id: "desc" }]);
+    });
+});
+
+describe("direction in the response", () => {
+    it("is received when the money came from another wallet", async () => {
+        mocks.findMany.mockResolvedValue([{ ...makeRows(1)[0], senderWalletId: 22, receiverWalletId: WALLET }]);
+
+        expect((await (await list()).json()).transactions[0].direction).toBe("received");
     });
 });
 
