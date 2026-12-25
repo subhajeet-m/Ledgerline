@@ -62,6 +62,12 @@ export async function resolveApiToken(raw: string): Promise<{userId: number; tok
     return {userId: row.userId, tokenId: row.id, scopes: row.scopes};
 }
 
+export function getApiTokenStatus(token: {revokedAt: Date | null; expiresAt: Date}): "active" | "expired" | "revoked"{
+    if(token.revokedAt)
+        return "revoked";
+    return token.expiresAt.getTime()<=Date.now()? "expired": "active";
+}
+
 // Active means the token still works: not revoked and not expired
 export async function countActiveApiTokens(userId: number): Promise<number>{
     return prisma.apiToken.count({

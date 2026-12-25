@@ -5,7 +5,7 @@ export default function robots(): MetadataRoute.Robots {
         rules: {
             userAgent: "*",
             allow: ["/", "/signin", "/signup", "/terms", "/privacy"],
-            disallow: ["/dashboard", "/transfer", "/transactions", "/api"],
+            disallow: ["/dashboard", "/transfer", "/transactions", "/settings", "/api"],
         },
         sitemap: "https://ledgerline-green.vercel.app/sitemap.xml",
     };

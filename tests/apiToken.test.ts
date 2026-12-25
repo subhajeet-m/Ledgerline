@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const db = vi.hoisted(() => ({ create: vi.fn(), findUnique: vi.fn(), update: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ prisma: { apiToken: db } }));
 
-import { createApiToken, generateApiToken, hashApiToken, resolveApiToken } from "@/lib/apiToken";
+import { createApiToken, generateApiToken, getApiTokenStatus, hashApiToken, resolveApiToken } from "@/lib/apiToken";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -34,6 +34,20 @@ describe("createApiToken", () => {
         expect(data.expiresAt.getTime()).toBeGreaterThanOrEqual(before + 30 * DAY);
         expect(data.expiresAt.getTime()).toBeLessThanOrEqual(after + 30 * DAY);
         expect(select.tokenHash).toBeUndefined();
+    });
+});
+
+describe("getApiTokenStatus", () => {
+    const past = new Date(Date.now() - MINUTE);
+    const future = new Date(Date.now() + MINUTE);
+
+    it.each([
+        ["active", { revokedAt: null, expiresAt: future }],
+        ["expired", { revokedAt: null, expiresAt: past }],
+        ["revoked", { revokedAt: past, expiresAt: future }],
+        ["revoked", { revokedAt: past, expiresAt: past }],
+    ])("is %s for %j", (status, token) => {
+        expect(getApiTokenStatus(token)).toBe(status);
     });
 });
 
