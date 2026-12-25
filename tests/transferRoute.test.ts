@@ -24,7 +24,10 @@ vi.mock("@/lib/redis", () => ({
         del: async (key: string) => (mocks.redisStore.delete(key) ? 1 : 0),
     },
 }));
-vi.mock("@/lib/session", () => ({ getSession: mocks.getSession }));
+vi.mock("@/lib/session", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/lib/session")>()),
+    getSession: mocks.getSession,
+}));
 vi.mock("@/lib/ratelimit", () => ({ transferLimiter: { limit: mocks.limit } }));
 vi.mock("@/lib/prisma", () => ({
     prisma: { user: { findUnique: mocks.findUser }, $transaction: mocks.transaction },
@@ -56,7 +59,7 @@ function send({ key = "key-1", amount = 100 }: { key?: string | null; amount?: u
 beforeEach(() => {
     vi.resetAllMocks();
     mocks.redisStore.clear();
-    mocks.getSession.mockResolvedValue({ userId: SENDER.id });
+    mocks.getSession.mockResolvedValue({ via: "cookie", userId: SENDER.id });
     mocks.limit.mockResolvedValue({ success: true });
     mocks.findUser.mockImplementation(async ({ where }: { where: { id?: number; email?: string } }) =>
         [SENDER, RECIPIENT].find((u) => u.id === where.id || u.email === where.email) ?? null);
@@ -167,6 +170,17 @@ describe("amount", () => {
 
         const [from, to, sent] = mocks.executeTransfer.mock.calls[0];
         expect([from, to, sent.toString()]).toEqual([SENDER.wallet.id, RECIPIENT.wallet.id, expected]);
+    });
+});
+
+describe("API tokens", () => {
+    it("refuses a read-only token before touching the rate limit, idempotency key or money", async () => {
+        mocks.getSession.mockResolvedValue({ via: "token", userId: SENDER.id, tokenId: 1, scopes: ["read"] });
+
+        expect((await send()).status).toBe(403);
+        expect(mocks.limit).not.toHaveBeenCalled();
+        expect(mocks.redisStore.size).toBe(0);
+        expect(mocks.executeTransfer).not.toHaveBeenCalled();
     });
 });
 

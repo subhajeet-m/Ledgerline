@@ -1,7 +1,7 @@
 import { claimIdempotencyKey, releaseIdempotencyKey } from "@/lib/idempotency";
 import { prisma } from "@/lib/prisma";
 import { transferLimiter } from "@/lib/ratelimit";
-import { getSession } from "@/lib/session";
+import { getSession, requireScope } from "@/lib/session";
 import { transferSchema } from "@/lib/validation/transfer.server.schema";
 import { executeTransfer, TransferError } from "@/lib/wallet";
 import { ApiErrorResponse } from "@/types";
@@ -12,6 +12,9 @@ export async function POST(req: NextRequest){
     const session = await getSession();
     if(!session)
         return NextResponse.json({error: "Unauthorized session"}, {status: 401});
+    const denied = requireScope(session, "transfer");
+    if(denied)
+        return denied;
 
     const idempotencyKey = req.headers.get("Idempotency-key");
     if(!idempotencyKey)

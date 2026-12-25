@@ -1,12 +1,13 @@
 import { createApiToken } from "@/lib/apiToken";
-import { getSession } from "@/lib/session";
+import { getCookieSession } from "@/lib/session";
 import { createTokenSchema } from "@/lib/validation/token.schema";
 import { ApiErrorResponse } from "@/types";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 export async function POST(req: NextRequest){
-    const session = await getSession();
+    // Cookie only: a leaked token must not be able to create more tokens
+    const session = await getCookieSession();
     if(!session)
         return NextResponse.json({error: "Unauthorized session"}, {status: 401});
 

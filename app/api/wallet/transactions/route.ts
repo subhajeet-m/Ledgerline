@@ -1,11 +1,14 @@
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/session";
+import { getSession, requireScope } from "@/lib/session";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(req: NextRequest){
     const session = await getSession();
     if(!session)
         return NextResponse.json({error: "Unauthorized session"}, {status: 401});
+    const denied = requireScope(session, "read");
+    if(denied)
+        return denied;
 
     const wallet = await prisma.wallet.findUnique({
         where: {
