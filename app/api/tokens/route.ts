@@ -1,4 +1,4 @@
-import { createApiToken } from "@/lib/apiToken";
+import { countActiveApiTokens, createApiToken, MAX_ACTIVE_TOKENS } from "@/lib/apiToken";
 import { getCookieSession } from "@/lib/session";
 import { createTokenSchema } from "@/lib/validation/token.schema";
 import { ApiErrorResponse } from "@/types";
@@ -27,6 +27,10 @@ export async function POST(req: NextRequest){
             fieldErrors: flattenedError.fieldErrors
         }, {status: 400});
     }
+
+    // Soft limit: two requests at the same moment could both pass this check, which is harmless here
+    if(await countActiveApiTokens(session.userId)>=MAX_ACTIVE_TOKENS)
+        return NextResponse.json({error: `You have ${MAX_ACTIVE_TOKENS} active tokens. Revoke one first.`}, {status: 409});
 
     const created = await createApiToken(session.userId, validation.data.name);
 

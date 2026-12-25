@@ -10,6 +10,7 @@ const TOKEN_TTL_MS = 30*24*60*60*1000;
 const DISPLAY_PREFIX_LENGTH = 8;
 // Read-only for now: transfer is deliberately never issued.
 const ISSUED_SCOPES = ["read"];
+export const MAX_ACTIVE_TOKENS = 10;
 
 // Same hashing as hashRefreshToken in lib/auth.ts, kept separate on purpose
 export function hashApiToken(token: string): string {
@@ -59,6 +60,17 @@ export async function resolveApiToken(raw: string): Promise<{userId: number; tok
     }
 
     return {userId: row.userId, tokenId: row.id, scopes: row.scopes};
+}
+
+// Active means the token still works: not revoked and not expired
+export async function countActiveApiTokens(userId: number): Promise<number>{
+    return prisma.apiToken.count({
+        where: {
+            userId,
+            revokedAt: null,
+            expiresAt: {gt: new Date()},
+        },
+    });
 }
 
 export async function createApiToken(userId: number, name: string){

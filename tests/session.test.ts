@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
 // The database, Redis and Next's request store are faked. Session, token and JWT code is real.
 const mocks = vi.hoisted(() => ({
     request: { headers: new Headers(), cookies: new Map<string, string>() },
-    apiToken: { create: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+    apiToken: { count: vi.fn(), create: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
     findWallet: vi.fn(),
     findTransactions: vi.fn(),
     findUser: vi.fn(),
@@ -38,7 +38,7 @@ import { POST as createToken } from "@/app/api/tokens/route";
 import { GET as getBalance } from "@/app/api/wallet/me/route";
 import { GET as getTransactions } from "@/app/api/wallet/transactions/route";
 import { POST as transfer } from "@/app/api/wallet/transfer/route";
-import { generateApiToken, hashApiToken } from "@/lib/apiToken";
+import { generateApiToken, hashApiToken, MAX_ACTIVE_TOKENS } from "@/lib/apiToken";
 import { signAccessToken } from "@/lib/auth";
 import { getSession, requireScope } from "@/lib/session";
 
@@ -69,6 +69,7 @@ beforeEach(() => {
     mocks.request.cookies.clear();
     mocks.apiToken.findUnique.mockImplementation(async ({ where }: { where: { tokenHash: string } }) =>
         where.tokenHash === hashApiToken(token) ? row() : null);
+    mocks.apiToken.count.mockResolvedValue(0);
     mocks.findWallet.mockResolvedValue({ id: 11, balance: "100.00" });
     mocks.findTransactions.mockResolvedValue([]);
 });
@@ -205,5 +206,43 @@ describe("POST /api/tokens", () => {
         expect(res.status).toBe(201);
         expect(res.headers.get("Cache-Control")).toBe("no-store");
         expect(mocks.apiToken.create.mock.calls[0][0].data.userId).toBe(COOKIE_USER);
+    });
+
+    describe("active token limit", () => {
+        // Applies the route's own filter to these rows, so dropping a condition from it fails a test.
+        type Row = ReturnType<typeof row>;
+        type Where = { userId: number; revokedAt: null; expiresAt: { gt: Date } };
+        const storeTokens = (rows: Row[]) => mocks.apiToken.count.mockImplementation(
+            async ({ where }: { where: Partial<Where> }) => rows.filter((r) =>
+                (where.userId === undefined || r.userId === where.userId)
+                && (where.revokedAt === undefined || r.revokedAt === where.revokedAt)
+                && (where.expiresAt === undefined || r.expiresAt > where.expiresAt.gt)).length);
+        const rows = (count: number, changes = {}) =>
+            Array.from({ length: count }, () => row({ userId: COOKIE_USER, ...changes }));
+
+        beforeEach(() => {
+            useCookie();
+            mocks.apiToken.create.mockResolvedValue({ id: 9 });
+        });
+
+        it("refuses another token at the limit", async () => {
+            storeTokens(rows(MAX_ACTIVE_TOKENS));
+
+            const res = await createToken(post("/api/tokens", { name: "One too many" }));
+            expect(res.status).toBe(409);
+            expect((await res.json()).error).toBe("You have 10 active tokens. Revoke one first.");
+            expect(mocks.apiToken.create).not.toHaveBeenCalled();
+        });
+
+        it("ignores revoked and expired tokens, and other users' tokens", async () => {
+            storeTokens([
+                ...rows(MAX_ACTIVE_TOKENS - 1),
+                ...rows(MAX_ACTIVE_TOKENS, { revokedAt: new Date() }),
+                ...rows(MAX_ACTIVE_TOKENS, { expiresAt: new Date(Date.now() - 1) }),
+                ...rows(MAX_ACTIVE_TOKENS, { userId: TOKEN_USER }),
+            ]);
+
+            expect((await createToken(post("/api/tokens", { name: "Tenth" }))).status).toBe(201);
+        });
     });
 });
