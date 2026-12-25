@@ -1,9 +1,18 @@
-import { countActiveApiTokens, createApiToken, MAX_ACTIVE_TOKENS } from "@/lib/apiToken";
+import { countActiveApiTokens, createApiToken, listApiTokens, MAX_ACTIVE_TOKENS } from "@/lib/apiToken";
 import { getCookieSession } from "@/lib/session";
 import { createTokenSchema } from "@/lib/validation/token.schema";
 import { ApiErrorResponse } from "@/types";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+
+export async function GET(){
+    // Cookie only: tokens can't be used to look up other tokens
+    const session = await getCookieSession();
+    if(!session)
+        return NextResponse.json({error: "Unauthorized session"}, {status: 401});
+
+    return NextResponse.json({tokens: await listApiTokens(session.userId)});
+}
 
 export async function POST(req: NextRequest){
     // Cookie only: a leaked token must not be able to create more tokens

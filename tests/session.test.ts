@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
 // The database, Redis and Next's request store are faked. Session, token and JWT code is real.
 const mocks = vi.hoisted(() => ({
     request: { headers: new Headers(), cookies: new Map<string, string>() },
-    apiToken: { count: vi.fn(), create: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+    apiToken: { count: vi.fn(), create: vi.fn(), findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     findWallet: vi.fn(),
     findTransactions: vi.fn(),
     findUser: vi.fn(),
@@ -34,7 +34,8 @@ vi.mock("@/lib/prisma", () => ({
 vi.mock("@/lib/redis", () => ({ redis: { set: mocks.redisSet, del: vi.fn() } }));
 vi.mock("@/lib/ratelimit", () => ({ transferLimiter: { limit: mocks.limit } }));
 
-import { POST as createToken } from "@/app/api/tokens/route";
+import { DELETE as revokeToken } from "@/app/api/tokens/[id]/route";
+import { GET as listTokens, POST as createToken } from "@/app/api/tokens/route";
 import { GET as getBalance } from "@/app/api/wallet/me/route";
 import { GET as getTransactions } from "@/app/api/wallet/transactions/route";
 import { POST as transfer } from "@/app/api/wallet/transfer/route";
@@ -244,5 +245,95 @@ describe("POST /api/tokens", () => {
 
             expect((await createToken(post("/api/tokens", { name: "Tenth" }))).status).toBe(201);
         });
+    });
+});
+
+describe("GET /api/tokens", () => {
+    it.each([
+        ["no login", () => {}],
+        ["a valid token", () => useHeader(`Bearer ${token}`)],
+    ])("refuses %s", async (_, login) => {
+        login();
+
+        expect((await listTokens()).status).toBe(401);
+        expect(mocks.apiToken.findMany).not.toHaveBeenCalled();
+    });
+
+    it("lists only the user's own tokens and never asks for the hash", async () => {
+        useCookie();
+        mocks.apiToken.findMany.mockResolvedValue([{ id: 5, name: "Laptop", prefix: "llp_abcd" }]);
+
+        const res = await listTokens();
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({ tokens: [{ id: 5, name: "Laptop", prefix: "llp_abcd" }] });
+
+        const { where, select } = mocks.apiToken.findMany.mock.calls[0][0];
+        expect(where).toEqual({ userId: COOKIE_USER });
+        expect(Object.keys(select).sort()).toEqual([
+            "createdAt", "expiresAt", "id", "lastUsedAt", "name", "prefix", "revokedAt", "scopes",
+        ]);
+    });
+});
+
+describe("DELETE /api/tokens/[id]", () => {
+    const revoke = (id: string) => revokeToken(
+        new NextRequest(`http://localhost/api/tokens/${id}`, { method: "DELETE" }),
+        { params: Promise.resolve({ id }) },
+    );
+    let rows: { id: number; userId: number; revokedAt: Date | null }[];
+
+    beforeEach(() => {
+        rows = [
+            { id: 5, userId: COOKIE_USER, revokedAt: null },
+            { id: 6, userId: TOKEN_USER, revokedAt: null },
+        ];
+        // Updates every row that matches the filter it is given, like the database would.
+        mocks.apiToken.updateMany.mockImplementation(async ({ where, data }: {
+            where: Partial<(typeof rows)[number]>; data: { revokedAt: Date };
+        }) => {
+            const matches = rows.filter((r) =>
+                (where.id === undefined || r.id === where.id)
+                && (where.userId === undefined || r.userId === where.userId)
+                && (where.revokedAt === undefined || r.revokedAt === where.revokedAt));
+            matches.forEach((r) => Object.assign(r, data));
+            return { count: matches.length };
+        });
+    });
+
+    it.each([
+        ["no login", () => {}],
+        ["a valid token", () => useHeader(`Bearer ${token}`)],
+    ])("refuses %s", async (_, login) => {
+        login();
+
+        expect((await revoke("5")).status).toBe(401);
+        expect(mocks.apiToken.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("revokes the user's own token, and a second try changes nothing", async () => {
+        useCookie();
+
+        expect((await revoke("5")).status).toBe(204);
+        const { revokedAt } = rows[0];
+        expect(revokedAt).toBeInstanceOf(Date);
+
+        expect((await revoke("5")).status).toBe(404);
+        expect(rows[0].revokedAt).toBe(revokedAt);
+    });
+
+    it("answers the same for another user's token as for a missing one", async () => {
+        useCookie();
+
+        const [other, missing] = [await revoke("6"), await revoke("999")];
+        expect([other.status, missing.status]).toEqual([404, 404]);
+        expect(await other.json()).toEqual(await missing.json());
+        expect(rows.every((r) => r.revokedAt === null)).toBe(true);
+    });
+
+    it.each(["abc", "0", "-5", "1.5", "5e0", "2147483648"])("answers 404 for the invalid ID %s without a query", async (id) => {
+        useCookie();
+
+        expect((await revoke(id)).status).toBe(404);
+        expect(mocks.apiToken.updateMany).not.toHaveBeenCalled();
     });
 });
