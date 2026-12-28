@@ -1,7 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { executeTransfer } from "@/lib/wallet";
 import { Decimal } from "@prisma/client/runtime/client";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+// These tests use the real database, which can be slower than Vitest's 5s default
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 // Establishing a brand-new physical connection to Neon takes ~2-3s in this
 // environment — well past Prisma's 2s default transaction maxWait. The

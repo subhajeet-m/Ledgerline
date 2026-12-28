@@ -1,13 +1,11 @@
 import { Prisma } from "@/app/generated/prisma/client";
 import { lockActiveApiToken } from "./apiToken";
 import { prisma } from "./prisma";
-import { moveMoney } from "./wallet";
+import { moveMoney, TRANSACTION_LIMITS } from "./wallet";
 
 const PROPOSAL_TTL_MS = 5*60_000;
 export const MAX_PENDING_PROPOSALS = 5;
 const MAX_MATCHES = 10;
-// Prisma's defaults (2s to connect, 5s to finish) are too tight for this many steps on a distant database
-const TRANSACTION_LIMITS = {maxWait: 10_000, timeout: 20_000};
 
 export type RecipientMatch = {walletId: number; name: string; paidBefore: boolean};
 

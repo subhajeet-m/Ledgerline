@@ -2,6 +2,9 @@ import { Decimal } from "@prisma/client/runtime/client";
 import { Prisma } from "@/app/generated/prisma/client";
 import { prisma } from "./prisma";
 
+// Prisma's defaults (2s to connect, 5s to finish) are too tight for this many steps on a distant database
+export const TRANSACTION_LIMITS = {maxWait: 10_000, timeout: 20_000};
+
 // Thrown only when a transfer was refused and no money moved. Any other error from
 // executeTransfer (e.g. the connection dropping during commit) leaves the outcome unknown.
 export class TransferError extends Error {
@@ -56,6 +59,6 @@ export async function moveMoney(tx: Prisma.TransactionClient, senderWalletId: nu
 }
 
 export async function executeTransfer(senderWalletId: number, receiverWalletId: number, amount: Decimal){
-    const {balance} = await prisma.$transaction((tx)=> moveMoney(tx, senderWalletId, receiverWalletId, amount));
+    const {balance} = await prisma.$transaction((tx)=> moveMoney(tx, senderWalletId, receiverWalletId, amount), TRANSACTION_LIMITS);
     return balance;
 }
