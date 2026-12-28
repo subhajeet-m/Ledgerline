@@ -96,10 +96,13 @@ export default function TransferForm(){
 
 return (
         <>
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
-            <Heading title="Transfer Money" />
-            <SubHeading subheading="Send money to another Ledgerline user"/>
-            {formError && <p role="alert" className="text-sm text-red-600">{formError}</p>}
+        <div className="mx-auto max-w-md space-y-6">
+        <div>
+            <Heading title="Send money" />
+            <SubHeading subheading="Send money to another Ledgerline user by email. This is demo money."/>
+        </div>
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6">
+            {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
 
             <InputBox
             label="Recipient Email"
@@ -110,7 +113,7 @@ return (
             disabled={isSubmitting}
             {...register("recipientMail")} />
             <InputBox
-            label="Amount"
+            label="Amount (₹)"
             id="amount"
             step="0.01"
             error={errors.amount?.message}
@@ -118,8 +121,9 @@ return (
             placeholder="Enter amount"
             disabled={isSubmitting}
             {...register("amount")} />
-            <FormButton buttonText="Transfer" disabled={isSubmitting}/>
+            <FormButton buttonText="Review transfer" disabled={isSubmitting}/>
         </form>
+        </div>
 
         <AlertDialog open={pendingTransfer !== null} onOpenChange={(open)=>{ if(!open && !isConfirming) setPendingTransfer(null); }}>
             <AlertDialogContent>

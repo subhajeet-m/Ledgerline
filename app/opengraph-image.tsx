@@ -14,13 +14,13 @@ export default function OGImage() {
                     flexDirection: "column",
                     alignItems: "center",
                     justifyContent: "center",
-                    background: "#111827",
+                    background: "#0d4f3d",
                     color: "#fff",
                 }}
             >
                 <div style={{ fontSize: 72, fontWeight: 700 }}>Ledgerline</div>
-                <div style={{ fontSize: 28, marginTop: 16, color: "#9ca3af" }}>
-                    A concurrency-safe digital wallet
+                <div style={{ fontSize: 34, marginTop: 16, color: "#cfe5dc" }}>
+                    Let AI help with your money. Keep the final say.
                 </div>
             </div>
         ),

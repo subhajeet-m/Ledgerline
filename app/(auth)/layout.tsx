@@ -2,6 +2,8 @@ import { getSession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { ReactNode } from "react";
 import { Metadata } from "next";
+import Link from "next/link";
+import Logo from "@/components/Logo";
 
 export const metadata: Metadata = {
     title: "Sign In / Sign Up — Ledgerline",
@@ -14,13 +16,11 @@ export default async function AuthLayout({children}:{children:ReactNode}){
         redirect('/dashboard');
 
     return (
-        <div className="flex flex-col justify-center items-center min-h-screen bg-gray-300">
-            <div className="w-9 h-9 rounded-full bg-indigo-500 text-white font-bold flex items-center justify-center mb-4">
-                L
-            </div>
-            <div className="w-full max-w-sm rounded-md bg-white text-center p-6 shadow-lg space-y-3.5">
+        <main className="flex min-h-screen flex-col items-center justify-center px-4 py-10">
+            <Link href="/" className="mb-6 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"><Logo /></Link>
+            <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-xl shadow-primary/5 sm:p-8">
                 {children}
             </div>
-        </div>
+        </main>
     )
 }

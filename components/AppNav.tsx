@@ -2,31 +2,32 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowRightLeft, Clock, KeyRound, Receipt } from "lucide-react";
+import { ArrowRightLeft, Clock, House, KeyRound, Receipt } from "lucide-react";
+
+const links = [
+    { href: "/dashboard", label: "Home", icon: House },
+    { href: "/transfer", label: "Transfer", icon: ArrowRightLeft },
+    { href: "/transfer/pending", label: "Pending", icon: Clock },
+    { href: "/transactions", label: "Activity", icon: Receipt },
+    { href: "/settings/tokens", label: "Tokens", icon: KeyRound },
+];
 
 export default function AppNav() {
     const pathname = usePathname();
-    const linkClass = (href: string) =>
-        `flex items-center gap-1.5 text-sm hover:underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 focus-visible:ring-offset-1 rounded-sm ${pathname === href ? "text-indigo-600 font-medium" : "text-gray-600"}`;
 
     return (
-        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-            <Link href="/transfer" className={linkClass("/transfer")}>
-                <ArrowRightLeft className="w-4 h-4" />
-                Transfer
-            </Link>
-            <Link href="/transfer/pending" className={linkClass("/transfer/pending")}>
-                <Clock className="w-4 h-4" />
-                Pending
-            </Link>
-            <Link href="/transactions" className={linkClass("/transactions")}>
-                <Receipt className="w-4 h-4" />
-                Transactions
-            </Link>
-            <Link href="/settings/tokens" className={linkClass("/settings/tokens")}>
-                <KeyRound className="w-4 h-4" />
-                API Tokens
-            </Link>
-        </div>
+        <nav aria-label="Main" className="order-last grid w-full grid-cols-5 gap-1 sm:order-none sm:flex sm:w-auto">
+            {links.map(({ href, label, icon: Icon }) => (
+                <Link
+                    key={href}
+                    href={href}
+                    aria-current={pathname === href ? "page" : undefined}
+                    className="flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:gap-1.5 sm:px-3 sm:text-sm"
+                >
+                    <Icon className="size-4" aria-hidden="true" />
+                    {label}
+                </Link>
+            ))}
+        </nav>
     );
 }

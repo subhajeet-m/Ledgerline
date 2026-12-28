@@ -27,7 +27,7 @@ export default function SignOutButton(){
     return (
         <AlertDialog>
             <AlertDialogTrigger
-                className="flex items-center gap-1.5 text-white bg-gray-900 hover:bg-black rounded-md px-3 py-2 text-sm cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 focus-visible:ring-offset-1"
+                className="flex items-center gap-1.5 text-muted-foreground hover:bg-muted hover:text-foreground font-medium rounded-lg px-3 py-2 text-sm cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
             >
                 <LogOut className="w-4 h-4" />
                 Sign Out

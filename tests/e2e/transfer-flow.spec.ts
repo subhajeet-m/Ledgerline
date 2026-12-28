@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import test, { expect } from "@playwright/test";
 
-test("signup lands on the dashboard with 0 balance", async ({page})=>{
+test("signup lands on the dashboard with the demo money", async ({page})=>{
     await page.goto("/signup");
     await page.getByLabel("Name").fill("E2E Test User");
     await page.getByLabel("Email").fill(`e2e-${crypto.randomUUID()}@gmail.com`);
@@ -10,7 +10,7 @@ test("signup lands on the dashboard with 0 balance", async ({page})=>{
     await page.getByRole("button", {name: "Sign Up"}).click();
 
     await expect(page).toHaveURL("/dashboard");
-    await expect(page.getByText("₹0.00")).toBeVisible();
+    await expect(page.getByText("₹10,000.00")).toBeVisible();
 })
 
 test("full flow: two signups, a seeded balance, a transfer, and it showing up everywhere", async ({ page }) => {
@@ -77,8 +77,8 @@ test("full flow: two signups, a seeded balance, a transfer, and it showing up ev
     // --- Send a transfer to the recipient ---
     await page.goto("/transfer");
     await page.getByLabel("Recipient Email").fill(recipientEmail);
-    await page.getByLabel("Amount").fill("100");
-    await page.getByRole("button", { name: "Transfer" }).click();
+    await page.getByLabel("Amount (₹)").fill("100");
+    await page.getByRole("button", { name: "Review transfer" }).click();
     await expect(page).toHaveURL("/dashboard");
 
     await expect(page.getByText("₹9,900.00")).toBeVisible();

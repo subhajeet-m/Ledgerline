@@ -58,7 +58,7 @@ export default function PendingTransfers({proposals}: {proposals: TransferPropos
 
     if(proposals.length===0)
         return (
-            <div className="rounded-md bg-white p-6 shadow-sm text-center text-sm text-gray-400">
+            <div className="rounded-xl border border-border bg-card p-6 shadow-sm text-center text-sm text-muted-foreground">
                 Nothing is waiting for your approval
             </div>
         );
@@ -69,16 +69,16 @@ export default function PendingTransfers({proposals}: {proposals: TransferPropos
                 const timeLeft = now===null? null: Date.parse(proposal.expiresAt)-now;
                 const expired = timeLeft!==null && timeLeft<=0;
                 return (
-                    <li key={proposal.id} className="rounded-md bg-white p-4 sm:p-6 shadow-sm space-y-3">
+                    <li key={proposal.id} className="rounded-xl border border-border bg-card p-4 sm:p-6 shadow-sm space-y-3">
                         <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
-                                <p className="text-base font-semibold text-black break-words">To <bdi>{proposal.recipientName}</bdi></p>
-                                <p className="text-sm text-gray-600">Wallet ID {proposal.recipientWalletId}</p>
+                                <p className="text-base font-semibold text-foreground break-words">To <bdi>{proposal.recipientName}</bdi></p>
+                                <p className="text-sm text-muted-foreground">Wallet ID {proposal.recipientWalletId}</p>
                             </div>
-                            <p className="shrink-0 text-lg font-bold text-black">{formatINR(proposal.amount)}</p>
+                            <p className="shrink-0 text-lg font-bold text-foreground">{formatINR(proposal.amount)}</p>
                         </div>
-                        {proposal.note && <p className="text-sm text-black break-words">Note: <bdi>{proposal.note}</bdi></p>}
-                        <p className="text-xs text-gray-500 break-words">
+                        {proposal.note && <p className="text-sm text-foreground break-words">Note: <bdi>{proposal.note}</bdi></p>}
+                        <p className="text-xs text-muted-foreground break-words">
                             Requested by <bdi>{proposal.tokenName}</bdi>
                             {timeLeft!==null && ` · ${expired? "Expired": `Expires in ${formatTimeLeft(timeLeft)}`}`}
                         </p>

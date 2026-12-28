@@ -75,9 +75,9 @@ export default function SigninForm(){
 
     return (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
-            <Heading title="Sign In" />
-            <SubHeading subheading="Enter your details to log into your account"/>
-            {formError && <p role="alert" className="text-sm text-red-600">{formError}</p>}
+            <Heading title="Sign in" />
+            <SubHeading subheading="Welcome back."/>
+            {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
 
             <InputBox
             label="Email"
@@ -96,15 +96,15 @@ export default function SigninForm(){
             disabled={isSubmitting}
             {...register("password")} />
             <FormButton buttonText="Sign In" disabled={isSubmitting}/>
-            <div className="flex items-center gap-2 text-xs text-gray-400">
-                <div className="flex-1 border-t border-gray-200"></div>
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <div className="flex-1 border-t border-border"></div>
                 or
-                <div className="flex-1 border-t border-gray-200"></div>
+                <div className="flex-1 border-t border-border"></div>
             </div>
             <GoogleSignInButton />
-            <p className="text-center text-sm text-gray-400">
+            <p className="text-center text-sm text-muted-foreground">
                 New to Ledgerline?{" "}
-                <Link href="/signup" className="font-medium text-black hover:underline">
+                <Link href="/signup" className="font-medium text-foreground hover:underline">
                     Create your account
                 </Link>
             </p>

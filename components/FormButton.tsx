@@ -5,7 +5,7 @@ export default function FormButton({ buttonText, disabled }: { buttonText: strin
         <button
             type="submit"
             disabled={disabled}
-            className="flex items-center justify-center gap-2 text-white bg-indigo-500 hover:bg-indigo-600 rounded-md p-2 w-full cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 focus-visible:ring-offset-1"
+            className="flex items-center justify-center gap-2 text-primary-foreground bg-primary hover:bg-primary/90 rounded-lg px-4 py-2.5 font-medium w-full cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
         >
             {disabled && <Loader2 className="w-4 h-4 animate-spin" />}
             {buttonText}

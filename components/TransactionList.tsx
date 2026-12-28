@@ -52,7 +52,7 @@ export default function TransactionList({initialTransfer, initialNextCursor, wal
 
     if(allTransactions?.length === 0)
         return (
-            <div className="rounded-md bg-white p-6 shadow-sm text-center text-sm text-gray-400">
+            <div className="rounded-xl border border-border bg-card p-6 shadow-sm text-center text-sm text-muted-foreground">
                 No transactions yet
             </div>
         )
@@ -78,8 +78,8 @@ export default function TransactionList({initialTransfer, initialNextCursor, wal
         <div className="space-y-6">
             {groups.map((group) => (
                 <div key={group.label}>
-                    <p className="text-xs font-medium text-gray-400 uppercase tracking-wide mb-2">{group.label}</p>
-                    <div className="rounded-md bg-white shadow-sm divide-y divide-gray-100">
+                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">{group.label}</p>
+                    <div className="rounded-xl border border-border bg-card shadow-sm divide-y divide-border">
                         {group.items.map((tx) => {
                             const { isOutGoing, otherParty, time } = getTxDetails(tx, walletId);
 
@@ -87,16 +87,16 @@ export default function TransactionList({initialTransfer, initialNextCursor, wal
                                 <div
                                 key={tx.id}
                                 onClick={()=>setSelected(tx)}
-                                className="flex items-center justify-between gap-3 p-3 sm:p-4 cursor-pointer hover:bg-gray-50 transition-colors"
+                                className="flex items-center justify-between gap-3 p-3 sm:p-4 cursor-pointer hover:bg-muted/60 transition-colors"
                                 >
                                     <div className="space-y-1 min-w-0">
-                                        <p className="text-sm text-gray-600 truncate">
+                                        <p className="text-sm text-muted-foreground truncate">
                                             {isOutGoing? "Sent to ":"Received from "}
-                                            <span className="font-semibold text-black">{otherParty}</span>
+                                            <span className="font-semibold text-foreground">{otherParty}</span>
                                         </p>
-                                        <p className="text-xs text-gray-400">{time}</p>
+                                        <p className="text-xs text-muted-foreground">{time}</p>
                                     </div>
-                                    <p className={`flex items-center gap-1 shrink-0 text-base sm:text-lg font-bold ${isOutGoing? "text-red-600":"text-green-600"}`}>
+                                    <p className={`flex items-center gap-1 shrink-0 text-base sm:text-lg font-bold ${isOutGoing? "text-foreground":"text-positive"}`}>
                                         {isOutGoing? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownLeft className="w-4 h-4" />}
                                         {isOutGoing? "-":"+"}{formatINR(tx.amount)}
                                     </p>
@@ -110,7 +110,7 @@ export default function TransactionList({initialTransfer, initialNextCursor, wal
                 <button
                 onClick={()=>fetchNextPage()}
                 disabled={isFetchingNextPage}
-                className="flex items-center justify-center gap-2 w-full rounded-md bg-gray-900 p-2 text-white hover:bg-black transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 focus-visible:ring-offset-1"
+                className="flex items-center justify-center gap-2 w-full rounded-md bg-primary p-2 text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
                 >
                     {isFetchingNextPage && <Loader2 className="w-4 h-4 animate-spin" />}
                     {isFetchingNextPage? "Loading...":"Load more"}
@@ -126,13 +126,13 @@ export default function TransactionList({initialTransfer, initialNextCursor, wal
                                 <span className="block space-y-2 text-left mt-2">
                                     <span className="block">
                                         {selectedDetails.isOutGoing ? "Sent to " : "Received from "}
-                                        <strong className="text-black">{selectedDetails.otherParty}</strong>
+                                        <strong className="text-foreground">{selectedDetails.otherParty}</strong>
                                     </span>
-                                    <span className={`block text-lg font-bold ${selectedDetails.isOutGoing ? "text-red-600" : "text-green-600"}`}>
+                                    <span className={`block text-lg font-bold ${selectedDetails.isOutGoing ? "text-foreground" : "text-positive"}`}>
                                         {selectedDetails.isOutGoing ? "-" : "+"}{formatINR(selected.amount)}
                                     </span>
-                                    <span className="block text-xs text-gray-400">{selectedDetails.fullDate}</span>
-                                    <span className="block text-xs text-gray-400">Transaction ID: {selected.id}</span>
+                                    <span className="block text-xs text-muted-foreground">{selectedDetails.fullDate}</span>
+                                    <span className="block text-xs text-muted-foreground">Transaction ID: {selected.id}</span>
                                 </span>
                             )}
                         </DialogDescription>

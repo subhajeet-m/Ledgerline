@@ -36,7 +36,7 @@ const formatDate = (iso: string)=>
 
 const statusStyles: Record<ApiTokenItem["status"], string> = {
     active: "bg-green-100 text-green-700",
-    expired: "bg-gray-100 text-gray-500",
+    expired: "bg-muted text-muted-foreground",
     revoked: "bg-red-100 text-red-700",
 };
 
@@ -139,12 +139,12 @@ export default function TokenManager({tokens}: {tokens: ApiTokenItem[]}){
     return (
         <>
         {newToken? (
-            <div className="rounded-md bg-white p-4 sm:p-6 shadow-sm space-y-3">
-                <p role="status" className="text-sm text-black">
+            <div className="rounded-xl border border-border bg-card p-4 sm:p-6 shadow-sm space-y-3">
+                <p role="status" className="text-sm text-foreground">
                     <strong>{newToken.name}</strong> is ready. Copy the token now: you won&apos;t see it again.
                 </p>
-                <code className="block break-all select-all rounded-sm bg-gray-100 p-3 text-sm text-black">{newToken.token}</code>
-                <p className="text-xs text-gray-500">Treat it like a password. Anyone who has it can read your balance and transactions{newToken.scopes.includes("propose") && ", and ask you to approve transfers"}.</p>
+                <code className="block break-all select-all rounded-sm bg-muted p-3 text-sm text-foreground">{newToken.token}</code>
+                <p className="text-xs text-muted-foreground">Treat it like a password. Anyone who has it can read your balance and transactions{newToken.scopes.includes("propose") && ", and ask you to approve transfers"}.</p>
                 <div className="flex gap-2">
                     <Button onClick={copyToken}>
                         {copied? <Check />:<Copy />}
@@ -154,8 +154,8 @@ export default function TokenManager({tokens}: {tokens: ApiTokenItem[]}){
                 </div>
             </div>
         ):(
-            <form onSubmit={handleSubmit(onCreate)} className="rounded-md bg-white p-4 sm:p-6 shadow-sm space-y-3.5">
-                {formError && <p role="alert" className="text-sm text-red-600">{formError}</p>}
+            <form onSubmit={handleSubmit(onCreate)} className="rounded-xl border border-border bg-card p-4 sm:p-6 shadow-sm space-y-3.5">
+                {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
                 <InputBox
                 label="Token name"
                 id="name"
@@ -163,7 +163,7 @@ export default function TokenManager({tokens}: {tokens: ApiTokenItem[]}){
                 placeholder="For example, MCP server"
                 disabled={isSubmitting}
                 {...register("name")} />
-                <label className="flex items-start gap-2 text-sm text-black">
+                <label className="flex items-start gap-2 text-sm text-foreground">
                     <input type="checkbox" className="mt-0.5" disabled={isSubmitting} {...register("canPropose")} />
                     Let it request transfers. Nothing is sent until you approve it on the Pending page.
                 </label>
@@ -172,20 +172,20 @@ export default function TokenManager({tokens}: {tokens: ApiTokenItem[]}){
         )}
 
         {tokens.length===0? (
-            <div className="rounded-md bg-white p-6 shadow-sm text-center text-sm text-gray-400">
+            <div className="rounded-xl border border-border bg-card p-6 shadow-sm text-center text-sm text-muted-foreground">
                 No tokens yet
             </div>
         ):(
-            <ul className="rounded-md bg-white shadow-sm divide-y divide-gray-100">
+            <ul className="rounded-xl border border-border bg-card shadow-sm divide-y divide-border">
                 {tokens.map((token)=>(
                     <li key={token.id} className="flex items-center justify-between gap-3 p-3 sm:p-4">
                         <div className="space-y-1 min-w-0">
                             <div className="flex items-center gap-2">
-                                <p className="text-sm font-semibold text-black truncate">{token.name}</p>
+                                <p className="text-sm font-semibold text-foreground truncate">{token.name}</p>
                                 <span className={`shrink-0 text-xs rounded-full px-2 py-0.5 capitalize ${statusStyles[token.status]}`}>{token.status}</span>
                             </div>
-                            <p className="text-xs text-gray-500"><code>{token.prefix}…</code> · Access: {token.scopes.join(", ")}</p>
-                            <p className="text-xs text-gray-400">
+                            <p className="text-xs text-muted-foreground"><code>{token.prefix}…</code> · Access: {token.scopes.join(", ")}</p>
+                            <p className="text-xs text-muted-foreground">
                                 Created {formatDate(token.createdAt)}
                                 {" · "}{token.lastUsedAt? `Last used ${formatDate(token.lastUsedAt)}`:"Never used"}
                                 {token.status!=="revoked" && ` · ${token.status==="expired"? "Expired":"Expires"} ${formatDate(token.expiresAt)}`}

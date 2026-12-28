@@ -1,7 +1,3 @@
 export default function Heading({ title }: { title: string }) {
-    return (
-        <div className="text-2xl sm:text-3xl font-bold text-black pt-4">
-            {title}
-        </div>
-    );
+    return <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">{title}</h1>;
 }

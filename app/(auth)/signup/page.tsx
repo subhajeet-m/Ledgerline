@@ -66,10 +66,10 @@ export default function SignupForm(){
 
     return (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
-            <Heading title="Sign Up" />
-            <SubHeading subheading="Enter your information to create an account" />
+            <Heading title="Create your account" />
+            <SubHeading subheading="You start with ₹10,000 of demo money. It isn't real and can't be withdrawn." />
 
-            {formError && <p role="alert" className="text-sm text-red-600">{formError}</p>}
+            {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
 
             <InputBox
                 label="Name"
@@ -107,15 +107,15 @@ export default function SignupForm(){
             />
 
             <FormButton buttonText="Sign Up" disabled={isSubmitting} />
-            <div className="flex items-center gap-2 text-xs text-gray-400">
-                <div className="flex-1 border-t border-gray-200"></div>
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <div className="flex-1 border-t border-border"></div>
                 or
-                <div className="flex-1 border-t border-gray-200"></div>
+                <div className="flex-1 border-t border-border"></div>
             </div>
             <GoogleSignInButton />
-            <p className="text-center text-sm text-gray-400">
+            <p className="text-center text-sm text-muted-foreground">
                 Already have an account?{" "}
-                <Link href="/signin" className="font-medium text-black hover:underline">
+                <Link href="/signin" className="font-medium text-foreground hover:underline">
                     Sign in
                 </Link>
             </p>
