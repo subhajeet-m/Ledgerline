@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyRefreshToken, hashRefreshToken, signAccessToken, signRefreshToken } from "@/lib/auth";
+import { safeRedirect } from "@/lib/safeRedirect";
 import { setAuthCookies } from "@/lib/session-cookies";
 
 export async function POST(req: NextRequest){
@@ -46,13 +47,8 @@ export async function POST(req: NextRequest){
     return setAuthCookies(response, newAccessToken, token);
 }
 
-function isSafeRedirect(path: string): boolean {
-    return path.startsWith("/") && !path.startsWith("//");
-}
-
 export async function GET(req: NextRequest){
-    const requestedRedirect = req.nextUrl.searchParams.get("redirect");
-    const redirectTo = requestedRedirect && isSafeRedirect(requestedRedirect) ? requestedRedirect : "/dashboard";
+    const redirectTo = safeRedirect(req.nextUrl.searchParams.get("redirect"), req.url);
 
     const refreshToken = req.cookies.get("refreshToken")?.value;
     if(!refreshToken){
@@ -100,6 +96,6 @@ export async function GET(req: NextRequest){
         }
     });
 
-    const response = NextResponse.redirect(new URL(redirectTo, req.url));
+    const response = NextResponse.redirect(redirectTo);
     return setAuthCookies(response, newAccessToken, token);
 }
