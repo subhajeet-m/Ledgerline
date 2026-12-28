@@ -9,7 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
-import { ApiErrorResponse } from "@/types";
+import { readApiError } from "@/lib/apiError";
 import { toast } from "@/components/ui/toast";
 import { formatINR } from "@/lib/format";
 import { Loader2 } from "lucide-react";
@@ -23,6 +23,9 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+
+// For a lost or unreadable reply: the money may have moved, so never suggest simply sending it again
+const OUTCOME_UNKNOWN = "We couldn't confirm this transfer. Check your activity before trying again.";
 
 export default function TransferForm(){
     const {
@@ -70,7 +73,7 @@ export default function TransferForm(){
             });
 
             if(!res.ok){
-                const body: ApiErrorResponse = await res.json();
+                const body = await readApiError(res, OUTCOME_UNKNOWN);
                 if(body.fieldErrors){
                     Object.entries(body.fieldErrors).forEach(([field, messages])=>{
                         setError(field as keyof TransferInputType, {
@@ -89,6 +92,9 @@ export default function TransferForm(){
             setIdempotencyKey(crypto.randomUUID());
             reset();
             router.push("/dashboard");
+        } catch {
+            setPendingTransfer(null);
+            setFormError(OUTCOME_UNKNOWN);
         } finally {
             setIsConfirming(false);
         }

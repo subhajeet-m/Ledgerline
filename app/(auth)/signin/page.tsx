@@ -11,7 +11,7 @@ import SubHeading from "@/components/SubHeading";
 import InputBox from "@/components/InputBox";
 import FormButton from "@/components/FormButton";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
-import { ApiErrorResponse } from "@/types";
+import { CONNECTION_FAILED, readApiError } from "@/lib/apiError";
 import { toast } from "@/components/ui/toast";
 
 export default function SigninForm(){
@@ -49,15 +49,22 @@ export default function SigninForm(){
     const onSubmit = async (data: SigninType)=>{
         setFormError(null);
 
-        const res = await fetch("/api/auth/signin", {
-            method: "POST",
-            headers: {"Content-Type":"application/json"},
-            credentials: "include",
-            body: JSON.stringify(data)
-        });
+        let res;
+        try{
+            res = await fetch("/api/auth/signin", {
+                method: "POST",
+                headers: {"Content-Type":"application/json"},
+                credentials: "include",
+                body: JSON.stringify(data)
+            });
+        }
+        catch{
+            setFormError(CONNECTION_FAILED);
+            return;
+        }
 
         if(!res.ok){
-            const body: ApiErrorResponse = await res.json();
+            const body = await readApiError(res);
             if(body.fieldErrors){
                 Object.entries(body.fieldErrors).forEach(([field, messages])=>{
                     setError(field as keyof SigninType, {
