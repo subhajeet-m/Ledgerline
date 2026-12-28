@@ -19,6 +19,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { mcpSetup } from "@/lib/mcpSetup";
 import { createTokenSchema, CreateTokenType } from "@/lib/validation/token.schema";
 import { ApiErrorResponse, ApiTokenItem } from "@/types";
 
@@ -56,7 +57,7 @@ export default function TokenManager({tokens}: {tokens: ApiTokenItem[]}){
     const [formError, setFormError] = useState<string | null>(null);
     // The only place the full token exists in the browser. It's gone after Done, a reload or leaving the page.
     const [newToken, setNewToken] = useState<{name: string; token: string; scopes: string[]} | null>(null);
-    const [copied, setCopied] = useState(false);
+    const [copied, setCopied] = useState<"token" | "setup" | null>(null);
     const [pendingRevoke, setPendingRevoke] = useState<ApiTokenItem | null>(null);
     const [isRevoking, setIsRevoking] = useState(false);
 
@@ -93,19 +94,18 @@ export default function TokenManager({tokens}: {tokens: ApiTokenItem[]}){
 
         const created: {name: string; token: string; scopes: string[]} = await res.json();
         setNewToken({name: created.name, token: created.token, scopes: created.scopes});
-        setCopied(false);
+        setCopied(null);
         reset();
         router.refresh();
     };
 
-    const copyToken = async ()=>{
-        if(!newToken) return;
+    const copy = async (what: "token" | "setup", text: string)=>{
         try{
-            await navigator.clipboard.writeText(newToken.token);
-            setCopied(true);
+            await navigator.clipboard.writeText(text);
+            setCopied(what);
         }
         catch{
-            toast.add({title: "Couldn't copy. Select the token and copy it yourself.", type: "error"});
+            toast.add({title: "Couldn't copy. Select the text and copy it yourself.", type: "error"});
         }
     };
 
@@ -136,19 +136,31 @@ export default function TokenManager({tokens}: {tokens: ApiTokenItem[]}){
         }
     };
 
+    // newToken only exists after a click, so this never runs on the server, where window is missing
+    const setup = newToken && mcpSetup(window.location.origin, newToken.token);
+
     return (
         <>
-        {newToken? (
+        {newToken && setup? (
             <div className="rounded-xl border border-border bg-card p-4 sm:p-6 shadow-sm space-y-3">
                 <p role="status" className="text-sm text-foreground">
                     <strong>{newToken.name}</strong> is ready. Copy the token now: you won&apos;t see it again.
                 </p>
                 <code className="block break-all select-all rounded-sm bg-muted p-3 text-sm text-foreground">{newToken.token}</code>
                 <p className="text-xs text-muted-foreground">Treat it like a password. Anyone who has it can read your balance and transactions{newToken.scopes.includes("propose") && ", and ask you to approve transfers"}.</p>
-                <div className="flex gap-2">
-                    <Button onClick={copyToken}>
-                        {copied? <Check />:<Copy />}
-                        {copied? "Copied":"Copy token"}
+                <div className="space-y-1.5 border-t border-border pt-3">
+                    <h2 className="text-sm font-medium">Setup for Claude Desktop</h2>
+                    <p className="text-xs text-muted-foreground">Your token is already in it. Change the path to where you put the MCP server. On Windows, write it with / or \\.</p>
+                    <pre tabIndex={0} aria-label="Setup for Claude Desktop" className="overflow-x-auto rounded-lg bg-muted p-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><code>{setup}</code></pre>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                    <Button onClick={()=>copy("setup", setup)}>
+                        {copied==="setup"? <Check />:<Copy />}
+                        {copied==="setup"? "Copied":"Copy setup"}
+                    </Button>
+                    <Button variant="outline" onClick={()=>copy("token", newToken.token)}>
+                        {copied==="token"? <Check />:<Copy />}
+                        {copied==="token"? "Copied":"Copy token"}
                     </Button>
                     <Button variant="outline" onClick={()=>setNewToken(null)}>Done</Button>
                 </div>

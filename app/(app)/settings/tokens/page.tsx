@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import Heading from "@/components/Heading";
 import SubHeading from "@/components/SubHeading";
+import TokenHelp from "@/components/TokenHelp";
 import TokenManager from "@/components/TokenManager";
 import { getApiTokenStatus, listApiTokens } from "@/lib/apiToken";
 import { getCookieSession } from "@/lib/session";
@@ -29,6 +30,7 @@ export default async function TokensPage(){
                 <SubHeading subheading="Let other apps read your balance and transactions. Tokens can't send money: at most they can ask you to approve a transfer. They expire after 30 days." />
             </div>
             <TokenManager tokens={serialized} />
+            <TokenHelp />
         </div>
     )
 }
