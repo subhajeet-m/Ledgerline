@@ -5,6 +5,9 @@ import { prisma } from "./prisma";
 // Prisma's defaults (2s to connect, 5s to finish) are too tight for this many steps on a distant database
 export const TRANSACTION_LIMITS = {maxWait: 10_000, timeout: 20_000};
 
+// Play money every new account starts with, so visitors can try a transfer. No real money is involved.
+export const DEMO_BALANCE = 10_000;
+
 // Thrown only when a transfer was refused and no money moved. Any other error from
 // executeTransfer (e.g. the connection dropping during commit) leaves the outcome unknown.
 export class TransferError extends Error {

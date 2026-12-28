@@ -3,6 +3,7 @@ import { OAuth2Client } from "google-auth-library";
 import { prisma } from "@/lib/prisma";
 import { hashRefreshToken, signAccessToken, signRefreshToken } from "@/lib/auth";
 import { setAuthCookies } from "@/lib/session-cookies";
+import { DEMO_BALANCE } from "@/lib/wallet";
 
 function failRedirect(req: NextRequest, reason: string){
     const response = NextResponse.redirect(new URL(`/signin?error=${reason}`, req.url));
@@ -91,7 +92,7 @@ export async function GET(req: NextRequest){
                         googleId: payload.sub,
                         wallet: {
                             create: {
-                                balance: 0,
+                                balance: DEMO_BALANCE,
                             },
                         },
                     },

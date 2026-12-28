@@ -5,6 +5,7 @@ import bcrypt from 'bcrypt';
 import { prisma } from "@/lib/prisma";
 import { signAccessToken, signRefreshToken, hashRefreshToken } from "@/lib/auth";
 import { setAuthCookies } from "@/lib/session-cookies";
+import { DEMO_BALANCE } from "@/lib/wallet";
 import { Prisma } from "@/app/generated/prisma/client";
 import { ApiErrorResponse } from "@/types";
 
@@ -39,7 +40,7 @@ export async function POST(req: NextRequest){
                 name: data.name,
                 wallet: {
                     create: {
-                        balance: 0,
+                        balance: DEMO_BALANCE,
                     }
                 }
             }
