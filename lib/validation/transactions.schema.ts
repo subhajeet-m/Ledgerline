@@ -8,7 +8,8 @@ const DAY_MS = 24*60*60*1000;
 const startOfDay = (date: string)=> new Date(`${date}T00:00:00+05:30`);
 
 const wholeNumber = z.string().regex(/^\d+$/, "Must be a whole number").transform(Number);
-const day = z.iso.date("Use a real date in YYYY-MM-DD format").transform(startOfDay);
+// abort stops the checks that compare dates from running on a value that isn't one
+const day = z.iso.date({error: "Use a real date in YYYY-MM-DD format", abort: true}).transform(startOfDay);
 
 // Query string of GET /api/wallet/transactions
 export const transactionsQuerySchema = z.object({
@@ -23,4 +24,19 @@ export const transactionsQuerySchema = z.object({
 }).refine(({from, to})=> !from || !to || from<to, {
     path: ["from"],
     message: "The from date must not be after the to date",
+});
+
+// Counts both end days, so 366 allows a full leap year
+const MAX_PERIOD_DAYS = 366;
+
+// Query string of GET /api/wallet/transactions/summary. to is the start of the next day here too.
+export const summaryQuerySchema = z.object({
+    from: day,
+    to: day.transform((date)=> new Date(date.getTime()+DAY_MS)),
+}).refine(({from, to})=> from<to, {
+    path: ["from"],
+    message: "The from date must not be after the to date",
+}).refine(({from, to})=> to.getTime()-from.getTime()<=MAX_PERIOD_DAYS*DAY_MS, {
+    path: ["from"],
+    message: "The period can be at most 1 year",
 });
