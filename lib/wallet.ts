@@ -1,4 +1,5 @@
 import { Decimal } from "@prisma/client/runtime/client";
+import { Prisma } from "@/app/generated/prisma/client";
 import { prisma } from "./prisma";
 
 // Thrown only when a transfer was refused and no money moved. Any other error from
@@ -7,7 +8,8 @@ export class TransferError extends Error {
     name = "TransferError";
 }
 
-export async function executeTransfer(senderWalletId: number, receiverWalletId: number, amount: Decimal){
+// Runs inside the caller's transaction, so other changes can succeed or fail together with the transfer
+export async function moveMoney(tx: Prisma.TransactionClient, senderWalletId: number, receiverWalletId: number, amount: Decimal){
     if(senderWalletId === receiverWalletId)
         throw new TransferError("Sending to yourself is not allowed");
     if(amount.lte(0))
@@ -15,42 +17,45 @@ export async function executeTransfer(senderWalletId: number, receiverWalletId: 
 
     const [fromId, toId] = [senderWalletId, receiverWalletId].sort((a, b)=>a-b);
 
-    return prisma.$transaction(async(tx)=>{
-        await tx.$queryRaw`SELECT id FROM "Wallet" WHERE id=${fromId} FOR UPDATE`;
-        await tx.$queryRaw`SELECT id FROM "Wallet" WHERE id=${toId} FOR UPDATE`;
+    await tx.$queryRaw`SELECT id FROM "Wallet" WHERE id=${fromId} FOR UPDATE`;
+    await tx.$queryRaw`SELECT id FROM "Wallet" WHERE id=${toId} FOR UPDATE`;
 
-        const sender = await tx.wallet.findUniqueOrThrow({where: {id: senderWalletId}});
+    const sender = await tx.wallet.findUniqueOrThrow({where: {id: senderWalletId}});
 
-        if(sender.balance.lt(amount))
-            throw new TransferError("Insufficient balance");
+    if(sender.balance.lt(amount))
+        throw new TransferError("Insufficient balance");
 
-        await tx.wallet.update({
-            where: {id: senderWalletId},
-            data: {
-                balance: {
-                    decrement: amount
-                }
+    await tx.wallet.update({
+        where: {id: senderWalletId},
+        data: {
+            balance: {
+                decrement: amount
             }
-        });
-        await tx.wallet.update({
-            where: {id: receiverWalletId},
-            data: {
-                balance: {
-                    increment: amount
-                }
-            }
-        });
-
-        await tx.transaction.create({
-            data: {
-                senderWalletId: senderWalletId,
-                receiverWalletId: receiverWalletId,
-                amount: amount
-            }
-        });
-
-        const newBalance = await tx.wallet.findUniqueOrThrow({where: {id: senderWalletId}});
-
-        return newBalance.balance;
+        }
     });
+    await tx.wallet.update({
+        where: {id: receiverWalletId},
+        data: {
+            balance: {
+                increment: amount
+            }
+        }
+    });
+
+    const transaction = await tx.transaction.create({
+        data: {
+            senderWalletId: senderWalletId,
+            receiverWalletId: receiverWalletId,
+            amount: amount
+        }
+    });
+
+    const newBalance = await tx.wallet.findUniqueOrThrow({where: {id: senderWalletId}});
+
+    return {balance: newBalance.balance, transactionId: transaction.id};
+}
+
+export async function executeTransfer(senderWalletId: number, receiverWalletId: number, amount: Decimal){
+    const {balance} = await prisma.$transaction((tx)=> moveMoney(tx, senderWalletId, receiverWalletId, amount));
+    return balance;
 }

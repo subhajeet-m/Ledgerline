@@ -41,7 +41,7 @@ export async function POST(req: NextRequest){
     if(await countActiveApiTokens(session.userId)>=MAX_ACTIVE_TOKENS)
         return NextResponse.json({error: `You have ${MAX_ACTIVE_TOKENS} active tokens. Revoke one first.`}, {status: 409});
 
-    const created = await createApiToken(session.userId, validation.data.name);
+    const created = await createApiToken(session.userId, validation.data.name, {canPropose: validation.data.canPropose});
 
     // no-store: this response carries the raw token, which is shown once and must never be cached
     return NextResponse.json(created, {status: 201, headers: {"Cache-Control": "no-store"}});

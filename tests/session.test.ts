@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
     findTransactions: vi.fn(),
     findUser: vi.fn(),
     transaction: vi.fn(),
+    cancelProposals: vi.fn(),
     limit: vi.fn(),
     redisSet: vi.fn(),
 }));
@@ -209,6 +210,15 @@ describe("POST /api/tokens", () => {
         expect(mocks.apiToken.create.mock.calls[0][0].data.userId).toBe(COOKIE_USER);
     });
 
+    it("lets a token request transfers only when the user ticks it", async () => {
+        useCookie();
+        mocks.apiToken.create.mockResolvedValue({ id: 9 });
+
+        await createToken(post("/api/tokens", { name: "Laptop", scopes: ["transfer"] }));
+        await createToken(post("/api/tokens", { name: "Laptop", canPropose: true }));
+        expect(mocks.apiToken.create.mock.calls.map(([{ data }]) => data.scopes)).toEqual([["read"], ["read", "propose"]]);
+    });
+
     describe("active token limit", () => {
         // Applies the route's own filter to these rows, so dropping a condition from it fails a test.
         type Row = ReturnType<typeof row>;
@@ -298,6 +308,8 @@ describe("DELETE /api/tokens/[id]", () => {
             matches.forEach((r) => Object.assign(r, data));
             return { count: matches.length };
         });
+        mocks.transaction.mockImplementation(async (run: (tx: unknown) => unknown) =>
+            run({ apiToken: mocks.apiToken, transferProposal: { updateMany: mocks.cancelProposals } }));
     });
 
     it.each([
@@ -319,6 +331,8 @@ describe("DELETE /api/tokens/[id]", () => {
 
         expect((await revoke("5")).status).toBe(404);
         expect(rows[0].revokedAt).toBe(revokedAt);
+        expect(mocks.cancelProposals).toHaveBeenCalledTimes(1);
+        expect(mocks.cancelProposals.mock.calls[0][0].where).toMatchObject({ apiTokenId: 5, status: "PENDING" });
     });
 
     it("answers the same for another user's token as for a missing one", async () => {
@@ -328,6 +342,7 @@ describe("DELETE /api/tokens/[id]", () => {
         expect([other.status, missing.status]).toEqual([404, 404]);
         expect(await other.json()).toEqual(await missing.json());
         expect(rows.every((r) => r.revokedAt === null)).toBe(true);
+        expect(mocks.cancelProposals).not.toHaveBeenCalled();
     });
 
     it.each(["abc", "0", "-5", "1.5", "5e0", "2147483648"])("answers 404 for the invalid ID %s without a query", async (id) => {

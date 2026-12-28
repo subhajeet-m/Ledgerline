@@ -13,6 +13,16 @@ export type Transactions = {
     receiverName: string;
 };
 
+export type TransferProposalItem = {
+    id: number;
+    recipientName: string;
+    recipientWalletId: number;
+    amount: string;
+    note: string | null;
+    tokenName: string;
+    expiresAt: string;
+};
+
 export type ApiTokenItem = {
     id: number;
     name: string;

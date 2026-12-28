@@ -23,6 +23,7 @@ model User{
   wallet Wallet?
   refreshTokens RefreshToken[]
   apitokens ApiToken[]
+  transferProposals TransferProposal[]
 }
 
 model Wallet{
@@ -33,6 +34,7 @@ model Wallet{
   updatedAt DateTime @updatedAt @db.Timestamptz(6)
   fromWalletId Transaction[] @relation("SenderWallet")
   toWalletId Transaction[] @relation("ReceiverWallet")
+  transferProposals TransferProposal[]
 }
 
 model RefreshToken{
@@ -53,6 +55,7 @@ model Transaction{
   receiverWallet Wallet @relation("ReceiverWallet", fields: [receiverWalletId], references: [id])
   amount Decimal @db.Decimal(12, 2)
   createdAt DateTime @default(now()) @db.Timestamptz(6)
+  proposal TransferProposal?
   @@index([senderWalletId])
   @@index([receiverWalletId])
 }
@@ -69,5 +72,36 @@ model ApiToken{
   revokedAt DateTime? @db.Timestamptz(6)
   lastUsedAt DateTime? @db.Timestamptz(6)
   createdAt DateTime @default(now()) @db.Timestamptz(6)
+  transferProposals TransferProposal[]
   @@index([userId])
+}
+
+// There is no EXPIRED status: a PENDING proposal whose expiresAt has passed can no longer be approved
+enum TransferProposalStatus{
+  PENDING
+  APPROVED
+  DECLINED
+  // Its token was revoked before the user decided
+  CANCELLED
+}
+
+// A transfer drafted by an API token. No money moves until its user approves it on the website.
+model TransferProposal{
+  id Int @id @default(autoincrement())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId Int
+  apiToken ApiToken @relation(fields: [apiTokenId], references: [id], onDelete: Cascade)
+  apiTokenId Int
+  receiverWallet Wallet @relation(fields: [receiverWalletId], references: [id])
+  receiverWalletId Int
+  amount Decimal @db.Decimal(12, 2)
+  note String?
+  status TransferProposalStatus @default(PENDING)
+  expiresAt DateTime @db.Timestamptz(6)
+  resolvedAt DateTime? @db.Timestamptz(6)
+  // Unique, so one transfer can never belong to two proposals
+  transaction Transaction? @relation(fields: [transactionId], references: [id])
+  transactionId Int? @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  @@index([userId, status])
 }

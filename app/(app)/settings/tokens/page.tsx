@@ -26,7 +26,7 @@ export default async function TokensPage(){
         <div className="space-y-4">
             <div>
                 <Heading title="API Tokens" />
-                <SubHeading subheading="Let other apps read your balance and transactions. Tokens can't send money, and they expire after 30 days." />
+                <SubHeading subheading="Let other apps read your balance and transactions. Tokens can't send money: at most they can ask you to approve a transfer. They expire after 30 days." />
             </div>
             <TokenManager tokens={serialized} />
         </div>

@@ -1,6 +1,6 @@
 import { revokeApiToken } from "@/lib/apiToken";
 import { getCookieSession } from "@/lib/session";
-import { tokenIdSchema } from "@/lib/validation/token.schema";
+import { idParamSchema } from "@/lib/validation/id.schema";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function DELETE(_req: NextRequest, {params}: {params: Promise<{id: string}>}){
@@ -11,7 +11,7 @@ export async function DELETE(_req: NextRequest, {params}: {params: Promise<{id: 
 
     // One answer for an invalid ID, someone else's token, a missing one and an already revoked one,
     // so the response never reveals which IDs exist.
-    const id = tokenIdSchema.safeParse((await params).id);
+    const id = idParamSchema.safeParse((await params).id);
     if(!id.success || !await revokeApiToken(session.userId, id.data))
         return NextResponse.json({error: "Token not found"}, {status: 404});
 

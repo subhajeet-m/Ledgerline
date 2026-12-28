@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowRightLeft, KeyRound, Receipt } from "lucide-react";
+import { ArrowRightLeft, Clock, KeyRound, Receipt } from "lucide-react";
 
 export default function AppNav() {
     const pathname = usePathname();
@@ -14,6 +14,10 @@ export default function AppNav() {
             <Link href="/transfer" className={linkClass("/transfer")}>
                 <ArrowRightLeft className="w-4 h-4" />
                 Transfer
+            </Link>
+            <Link href="/transfer/pending" className={linkClass("/transfer/pending")}>
+                <Clock className="w-4 h-4" />
+                Pending
             </Link>
             <Link href="/transactions" className={linkClass("/transactions")}>
                 <Receipt className="w-4 h-4" />

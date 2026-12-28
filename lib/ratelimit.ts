@@ -12,3 +12,9 @@ export const transferLimiter = new Ratelimit({
     limiter: Ratelimit.slidingWindow(10, "60 s"),
     prefix: "ratelimit:transfer"
 });
+
+export const proposalLimiter = new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(10, "60 s"),
+    prefix: "ratelimit:proposal"
+});

@@ -50,12 +50,12 @@ export default function TokenManager({tokens}: {tokens: ApiTokenItem[]}){
         formState: {errors, isSubmitting}
     } = useForm<CreateTokenType>({
         resolver: zodResolver(createTokenSchema),
-        defaultValues: {name: ""},
+        defaultValues: {name: "", canPropose: false},
     });
 
     const [formError, setFormError] = useState<string | null>(null);
     // The only place the full token exists in the browser. It's gone after Done, a reload or leaving the page.
-    const [newToken, setNewToken] = useState<{name: string; token: string} | null>(null);
+    const [newToken, setNewToken] = useState<{name: string; token: string; scopes: string[]} | null>(null);
     const [copied, setCopied] = useState(false);
     const [pendingRevoke, setPendingRevoke] = useState<ApiTokenItem | null>(null);
     const [isRevoking, setIsRevoking] = useState(false);
@@ -91,8 +91,8 @@ export default function TokenManager({tokens}: {tokens: ApiTokenItem[]}){
             return;
         }
 
-        const created: {name: string; token: string} = await res.json();
-        setNewToken({name: created.name, token: created.token});
+        const created: {name: string; token: string; scopes: string[]} = await res.json();
+        setNewToken({name: created.name, token: created.token, scopes: created.scopes});
         setCopied(false);
         reset();
         router.refresh();
@@ -144,7 +144,7 @@ export default function TokenManager({tokens}: {tokens: ApiTokenItem[]}){
                     <strong>{newToken.name}</strong> is ready. Copy the token now: you won&apos;t see it again.
                 </p>
                 <code className="block break-all select-all rounded-sm bg-gray-100 p-3 text-sm text-black">{newToken.token}</code>
-                <p className="text-xs text-gray-500">Treat it like a password. Anyone who has it can read your balance and transactions.</p>
+                <p className="text-xs text-gray-500">Treat it like a password. Anyone who has it can read your balance and transactions{newToken.scopes.includes("propose") && ", and ask you to approve transfers"}.</p>
                 <div className="flex gap-2">
                     <Button onClick={copyToken}>
                         {copied? <Check />:<Copy />}
@@ -163,6 +163,10 @@ export default function TokenManager({tokens}: {tokens: ApiTokenItem[]}){
                 placeholder="For example, MCP server"
                 disabled={isSubmitting}
                 {...register("name")} />
+                <label className="flex items-start gap-2 text-sm text-black">
+                    <input type="checkbox" className="mt-0.5" disabled={isSubmitting} {...register("canPropose")} />
+                    Let it request transfers. Nothing is sent until you approve it on the Pending page.
+                </label>
                 <FormButton buttonText="Create token" disabled={isSubmitting} />
             </form>
         )}
@@ -201,7 +205,7 @@ export default function TokenManager({tokens}: {tokens: ApiTokenItem[]}){
                     <AlertDialogTitle>Revoke token?</AlertDialogTitle>
                     <AlertDialogDescription>
                         {pendingRevoke && (
-                            <>Any app using <strong>{pendingRevoke.name}</strong> will lose access right away. This can&apos;t be undone.</>
+                            <>Any app using <strong>{pendingRevoke.name}</strong> will lose access right away.{pendingRevoke.scopes.includes("propose") && " Transfers it asked for that are still waiting will be cancelled."} This can&apos;t be undone.</>
                         )}
                     </AlertDialogDescription>
                 </AlertDialogHeader>

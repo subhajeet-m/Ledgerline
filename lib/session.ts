@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { extractBearerToken, resolveApiToken } from "./apiToken";
 import { verifyAccessToken } from "./auth";
 
-export type Scope = "read" | "transfer";
+// Tokens are only ever issued "read" and "propose". "transfer" moves money, so only website logins have it.
+export type Scope = "read" | "propose" | "transfer";
 
 export type CookieSession = {via: "cookie"; userId: number};
 export type TokenSession = {via: "token"; userId: number; tokenId: number; scopes: string[]};

@@ -35,6 +35,14 @@ describe("createApiToken", () => {
         expect(data.expiresAt.getTime()).toBeLessThanOrEqual(after + 30 * DAY);
         expect(select.tokenHash).toBeUndefined();
     });
+
+    // "transfer" would let a token move money without the user
+    it("adds the propose scope only when asked, and never transfer", async () => {
+        db.create.mockResolvedValue({ id: 1 });
+        await createApiToken(7, "Claude", { canPropose: true });
+
+        expect(db.create.mock.calls[0][0].data.scopes).toEqual(["read", "propose"]);
+    });
 });
 
 describe("getApiTokenStatus", () => {
