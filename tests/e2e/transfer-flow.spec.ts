@@ -191,8 +191,12 @@ test("the chat answers, and its transfer moves no money until it is approved", a
     await page.getByRole("button", { name: "Approve" }).click();
     await expect(page.getByText("Sent ₹200.00 to Demo Shop")).toBeVisible(slow);
 
+    // The card in the chat now says what happened and can't be used again
     await page.getByRole("button", { name: "Ask" }).click();
-    await page.keyboard.type("What's my balance?");
+    await expect(panel.getByText("Approved. The money was sent.")).toBeVisible(slow);
+    await expect(panel.getByRole("link", { name: "Review and approve" })).toBeHidden();
+
+    await panel.getByLabel("Your question").fill("What's my balance?");
     await page.keyboard.press("Enter");
     await expect(panel.getByText("Current balance: ₹9,800.00")).toBeVisible(slow);
 });

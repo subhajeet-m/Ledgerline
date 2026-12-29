@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Prisma } from "@/app/generated/prisma/client";
 import { revokeApiToken } from "@/lib/apiToken";
 import { prisma } from "@/lib/prisma";
-import { approveProposal, createProposal, declineProposal, listPendingProposals, MAX_PENDING_PROPOSALS } from "@/lib/transferProposal";
+import { approveProposal, createProposal, declineProposal, getProposalStatus, listPendingProposals, MAX_PENDING_PROPOSALS } from "@/lib/transferProposal";
 
 // Uses the real dev database: row locks and rollbacks are what keep a request from being paid twice.
 // Every query is a round trip to Neon, so these need more than Vitest's 5 seconds.
@@ -249,3 +249,17 @@ describe("a request from the website's chat", () => {
         await expect(fromChat()).rejects.toThrow();
     }, TIMEOUT);
 });
+
+it("tells the owner what became of a request", async () => {
+    const waiting = await insert();
+    const expired = await insert({ expiresAt: new Date(Date.now() - 1) });
+    const declined = await insert({ status: "DECLINED" });
+    const cancelled = await insert({ status: "CANCELLED" });
+    const look = (id: number, userId = sender.userId) => getProposalStatus(userId, id);
+
+    expect(await look(waiting.id)).toBe("pending");
+    await approveProposal(sender.userId, waiting.id);
+    expect(await look(waiting.id)).toBe("approved");
+    expect([await look(expired.id), await look(declined.id), await look(cancelled.id)]).toEqual(["expired", "declined", "cancelled"]);
+    expect(await look(waiting.id, first.userId)).toBeNull();
+}, TIMEOUT);

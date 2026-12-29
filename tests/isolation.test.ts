@@ -27,6 +27,7 @@ import { DELETE as revokeToken } from "@/app/api/tokens/[id]/route";
 import { GET as listTokens, POST as createToken } from "@/app/api/tokens/route";
 import { POST as approve } from "@/app/api/transfer-proposals/[id]/approve/route";
 import { POST as decline } from "@/app/api/transfer-proposals/[id]/decline/route";
+import { GET as getRequestStatus } from "@/app/api/transfer-proposals/[id]/route";
 import { POST as propose } from "@/app/api/transfer-proposals/route";
 import { GET as getBalance } from "@/app/api/wallet/me/route";
 import { GET as getTransactions } from "@/app/api/wallet/transactions/route";
@@ -143,6 +144,7 @@ it("covers every route outside sign-in", () => {
         "tokens/route.ts",
         "transfer-proposals/[id]/approve/route.ts",
         "transfer-proposals/[id]/decline/route.ts",
+        "transfer-proposals/[id]/route.ts",
         "transfer-proposals/route.ts",
         "wallet/me/route.ts",
         "wallet/transactions/route.ts",
@@ -258,6 +260,18 @@ describe("transfers", () => {
         expect((await listPendingProposals(alice.userId)).map((item) => item.id)).toEqual([id]);
         expect((await listPendingProposals(bob.userId)).map((item) => item.id)).toEqual([bobsRequest]);
         await expectNothingChanged();
+    });
+
+    it("shows a request's status only to its owner's website login", async () => {
+        const look = async (login: Login) => {
+            const res = await getRequestStatus(request(login, `/api/transfer-proposals/${bobsRequest}`), withId(bobsRequest));
+            return [res.status, (await res.json()).status];
+        };
+        expect(await look({ cookie: bob })).toEqual([200, "pending"]);
+        // Alice is the person it would pay
+        expect(await look({ cookie: alice })).toEqual([404, undefined]);
+        expect(await look({ token: bob, cookie: bob })).toEqual([401, undefined]);
+        expect(await look({})).toEqual([401, undefined]);
     });
 
     for (const [name, decide] of [["approve", approve], ["decline", decline]] as const) {

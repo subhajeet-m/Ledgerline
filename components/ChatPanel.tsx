@@ -1,14 +1,13 @@
 'use client';
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Loader2, MessageCircle, SendHorizontal, XIcon } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import ChatProposalCard from "@/components/ChatProposalCard";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { readApiError } from "@/lib/apiError";
-import { formatINR } from "@/lib/format";
 import { MAX_HISTORY, MAX_QUESTION_LENGTH } from "@/lib/validation/chat.schema";
 import { ChatMessage, ChatProposal } from "@/types";
 
@@ -122,19 +121,7 @@ export default function ChatPanel({isClaude}: {isClaude: boolean}){
                                 <p className={`w-fit max-w-[90%] whitespace-pre-wrap break-words rounded-xl px-3 py-2 ${item.role==="user"? "bg-primary text-primary-foreground": "bg-muted text-foreground"}`}>
                                     <span className="sr-only">{item.role==="user"? "You: ": "Assistant: "}</span>{item.text}
                                 </p>
-                                {item.proposals?.map((proposal)=>(
-                                    <div key={proposal.id} className="space-y-3 rounded-xl border border-border bg-card p-4">
-                                        <div className="flex items-start justify-between gap-3">
-                                            <div className="min-w-0">
-                                                <p className="font-semibold break-words">To <bdi>{proposal.recipientName}</bdi></p>
-                                                <p className="text-xs text-muted-foreground">Wallet ID {proposal.recipientWalletId}</p>
-                                            </div>
-                                            <p className="shrink-0 font-bold">{formatINR(proposal.amount)}</p>
-                                        </div>
-                                        <p className="text-xs text-muted-foreground">No money has moved. This request expires 5 minutes after you asked.</p>
-                                        <Link href="/transfer/pending" onClick={()=>setOpen(false)} className={buttonVariants({size: "sm"})}>Review and approve</Link>
-                                    </div>
-                                ))}
+                                {item.proposals?.map((proposal)=> <ChatProposalCard key={proposal.id} proposal={proposal} onReview={()=>setOpen(false)} />)}
                             </div>
                         ))}
                         {waiting && <p className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden="true" />Thinking…</p>}

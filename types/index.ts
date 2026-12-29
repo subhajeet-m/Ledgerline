@@ -39,6 +39,8 @@ export type ChatMessage = {
     text: string;
 };
 
+export type ProposalStatus = "pending" | "approved" | "declined" | "expired" | "cancelled";
+
 // A transfer the chat asked for. It waits on the Pending page like any other request.
 export type ChatProposal = {
     id: number;

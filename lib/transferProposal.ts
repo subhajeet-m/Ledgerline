@@ -2,6 +2,7 @@ import { Prisma } from "@/app/generated/prisma/client";
 import { lockActiveApiToken } from "./apiToken";
 import { prisma } from "./prisma";
 import { moveMoney, TRANSACTION_LIMITS } from "./wallet";
+import type { ProposalStatus } from "@/types";
 
 const PROPOSAL_TTL_MS = 5*60_000;
 export const MAX_PENDING_PROPOSALS = 5;
@@ -105,6 +106,16 @@ export async function listPendingProposals(userId: number){
             apiToken: {select: {name: true}},
         },
     });
+}
+
+// Null if it doesn't exist or belongs to someone else
+export async function getProposalStatus(userId: number, id: number): Promise<ProposalStatus | null>{
+    const proposal = await prisma.transferProposal.findFirst({where: {id, userId}, select: {status: true, expiresAt: true}});
+    if(!proposal)
+        return null;
+    if(proposal.status==="PENDING" && proposal.expiresAt.getTime()<=Date.now())
+        return "expired";
+    return proposal.status.toLowerCase() as Lowercase<typeof proposal.status>;
 }
 
 // Explains why a proposal could not be approved or declined. Someone else's looks the same as a missing one.
