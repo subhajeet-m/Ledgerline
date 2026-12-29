@@ -91,7 +91,8 @@ describe("createProposal", () => {
             status: 409, matches: [first, second].sort((a, b) => a.walletId - b.walletId)
                 .map(({ walletId }) => ({ walletId, name: NAME, paidBefore: false })),
         });
-        await expect(propose({ recipientName: NAME.toUpperCase() })).rejects.toMatchObject({ status: 404 });
+        await expect(propose({ recipientName: NAME.toUpperCase() })).rejects.toMatchObject({ status: 404, message: expect.stringContaining("wallet ID") });
+        await expect(propose({ recipientWalletId: 2_147_483_647 })).rejects.toMatchObject({ status: 404, message: expect.stringContaining("no wallet with this ID") });
         await expect(propose({ recipientWalletId: sender.walletId })).rejects.toMatchObject({ status: 400 });
         expect(await listPendingProposals(sender.userId)).toEqual([]);
     }, TIMEOUT);
@@ -221,5 +222,30 @@ describe("revoking the token", () => {
         const paid = approved.status === "fulfilled";
         expect(await statusOf(id)).toBe(paid ? "APPROVED" : "CANCELLED");
         expect(await balanceOf(sender)).toBe(paid ? 900 : 1000);
+    }, TIMEOUT);
+});
+
+describe("a request from the website's chat", () => {
+    const fromChat = () => createProposal({ userId: sender.userId, tokenId: null }, { recipientWalletId: first.walletId, amount: new Prisma.Decimal(100) });
+
+    it("needs no token, waits with the others and moves money only when approved", async () => {
+        const { id } = await fromChat();
+        expect(await listPendingProposals(sender.userId)).toMatchObject([{ id, apiToken: null }]);
+        expect(await balanceOf(sender)).toBe(1000);
+
+        // Revoking a token must not touch it
+        await revokeApiToken(sender.userId, tokenId);
+        expect(await statusOf(id)).toBe("PENDING");
+
+        await approveProposal(sender.userId, id);
+        expect([await balanceOf(sender), await balanceOf(first)]).toEqual([900, 1100]);
+        await expect(approveProposal(sender.userId, id)).rejects.toThrow();
+        expect(await balanceOf(sender)).toBe(900);
+    }, TIMEOUT);
+
+    it("counts towards the same limit as requests from tokens", async () => {
+        await Promise.all(Array.from({ length: MAX_PENDING_PROPOSALS - 1 }, () => insert()));
+        await fromChat();
+        await expect(fromChat()).rejects.toThrow();
     }, TIMEOUT);
 });

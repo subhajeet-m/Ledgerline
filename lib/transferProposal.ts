@@ -37,7 +37,9 @@ async function findRecipient(userId: number, {recipientWalletId, recipientName}:
     if(others.length===0)
         throw wallets.length>0
             ? new ProposalError("Self transfer is not allowed", 400)
-            : new ProposalError("No one matches this recipient. A name must match exactly, including capital letters", 404);
+            : new ProposalError(recipientWalletId!==undefined
+                ? "There is no wallet with this ID. Check the number with the user"
+                : "No one has exactly this name. Ask the user for the recipient's wallet ID, or to check the spelling and capital letters", 404);
 
     // Names aren't unique, and a guess could pay the wrong person
     const paid = await prisma.transaction.groupBy({
@@ -54,10 +56,14 @@ async function findRecipient(userId: number, {recipientWalletId, recipientName}:
 
 const stillPending = ()=>({status: "PENDING" as const, expiresAt: {gt: new Date()}});
 // What the user can still approve: a request also stops counting once its token no longer works
-const awaitingApproval = ()=>({...stillPending(), apiToken: {revokedAt: null, expiresAt: {gt: new Date()}}});
+const awaitingApproval = ()=>({
+    ...stillPending(),
+    OR: [{apiTokenId: null}, {apiToken: {revokedAt: null, expiresAt: {gt: new Date()}}}],
+});
 
+// tokenId is null for a request from the website's chat, where the user is signed in themselves
 export async function createProposal(
-    {userId, tokenId}: {userId: number; tokenId: number},
+    {userId, tokenId}: {userId: number; tokenId: number | null},
     {amount, note, ...recipient}: Recipient & {amount: Prisma.Decimal; note?: string},
 ){
     const wallet = await findRecipient(userId, recipient);
@@ -66,7 +72,7 @@ export async function createProposal(
         // Makes simultaneous requests from one user wait in line, so they can't all pass the limit check
         await tx.$queryRaw`SELECT id FROM "User" WHERE id=${userId} FOR UPDATE`;
         // The token worked when the request arrived, but may have been revoked since
-        if(!await lockActiveApiToken(tx, tokenId))
+        if(tokenId!==null && !await lockActiveApiToken(tx, tokenId))
             throw new ProposalError("Unauthorized session", 401);
         if(await tx.transferProposal.count({where: {userId, ...awaitingApproval()}})>=MAX_PENDING_PROPOSALS)
             throw new ProposalError(`There are already ${MAX_PENDING_PROPOSALS} transfers waiting for approval`, 409);
@@ -118,7 +124,7 @@ async function whyNotPending(tx: Prisma.TransactionClient, userId: number, id: n
 export async function approveProposal(userId: number, id: number){
     return prisma.$transaction(async (tx)=>{
         const request = await tx.transferProposal.findFirst({where: {id, userId}, select: {apiTokenId: true}});
-        const tokenWorks = request!==null && await lockActiveApiToken(tx, request.apiTokenId);
+        const tokenWorks = request!==null && (request.apiTokenId===null || await lockActiveApiToken(tx, request.apiTokenId));
 
         const [proposal] = await tx.transferProposal.updateManyAndReturn({
             where: {id, userId, ...stillPending()},

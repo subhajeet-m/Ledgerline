@@ -16,7 +16,7 @@ export default async function PendingTransfersPage(){
         recipientWalletId: proposal.receiverWalletId,
         amount: proposal.amount.toFixed(2),
         note: proposal.note,
-        tokenName: proposal.apiToken.name,
+        tokenName: proposal.apiToken?.name??"the Ledgerline chat",
         expiresAt: proposal.expiresAt.toISOString(),
     }));
 
@@ -24,7 +24,7 @@ export default async function PendingTransfersPage(){
         <div className="space-y-4">
             <div>
                 <Heading title="Pending Transfers" />
-                <SubHeading subheading="Transfers that apps have requested with your API tokens. No money moves unless you approve." />
+                <SubHeading subheading="Transfers requested in the chat or by apps with your API tokens. No money moves unless you approve." />
             </div>
             <PendingTransfers proposals={proposals} />
         </div>

@@ -56,6 +56,9 @@ model Transaction{
   amount Decimal @db.Decimal(12, 2)
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   proposal TransferProposal?
+  // Sent by the transfer form, so repeating a request can't pay twice. Empty for approved proposals and older rows.
+  idempotencyKey String?
+  @@unique([senderWalletId, idempotencyKey])
   @@index([senderWalletId])
   @@index([receiverWalletId])
 }
@@ -85,13 +88,14 @@ enum TransferProposalStatus{
   CANCELLED
 }
 
-// A transfer drafted by an API token. No money moves until its user approves it on the website.
+// A transfer drafted by an API token or the chat. No money moves until its user approves it on the website.
 model TransferProposal{
   id Int @id @default(autoincrement())
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId Int
-  apiToken ApiToken @relation(fields: [apiTokenId], references: [id], onDelete: Cascade)
-  apiTokenId Int
+  // Empty when the user asked for it in the website's own chat
+  apiToken ApiToken? @relation(fields: [apiTokenId], references: [id], onDelete: Cascade)
+  apiTokenId Int?
   receiverWallet Wallet @relation(fields: [receiverWalletId], references: [id])
   receiverWalletId Int
   amount Decimal @db.Decimal(12, 2)
