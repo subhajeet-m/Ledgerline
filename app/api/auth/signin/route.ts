@@ -32,7 +32,8 @@ export async function POST(req: NextRequest){
     
     const userPass = user?.password ?? DUMMY_HASH;
     const validUser = await bcrypt.compare(validationResult.data.password, userPass);
-    if(!validUser || !user)
+    // Accounts without a password (Google sign-in, the Demo Shop) were compared with the dummy, so a match means nothing
+    if(!validUser || !user?.password)
         return NextResponse.json({error: "Invalid email or password"}, {status: 401});
 
     const accessToken = signAccessToken({userId: user.id});
