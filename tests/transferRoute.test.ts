@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 // Everything outside the route is faked, so these tests never touch the real
-// database or Redis. The idempotency helpers and the Zod schema are the real ones.
+// database or Redis. The Zod schema is the real one. Paying once per key is tested against the real
+// database in executeTransfer.test.ts, because Postgres does that work.
 const mocks = vi.hoisted(() => ({
-    redisStore: new Map<string, string>(),
     getSession: vi.fn(),
     limit: vi.fn(),
     findUser: vi.fn(),
@@ -12,18 +12,6 @@ const mocks = vi.hoisted(() => ({
     transaction: vi.fn(),
 }));
 
-vi.mock("@/lib/redis", () => ({
-    redis: {
-        // Same behaviour as Redis SET with NX: only succeeds if the key is not there yet.
-        set: async (key: string, value: string) => {
-            if(mocks.redisStore.has(key))
-                return null;
-            mocks.redisStore.set(key, value);
-            return "OK";
-        },
-        del: async (key: string) => (mocks.redisStore.delete(key) ? 1 : 0),
-    },
-}));
 vi.mock("@/lib/session", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/session")>()),
     getSession: mocks.getSession,
@@ -39,7 +27,7 @@ vi.mock("@/lib/wallet", async (importOriginal) => ({
 
 import { POST } from "@/app/api/wallet/transfer/route";
 import { Prisma } from "@/app/generated/prisma/client";
-import { TransferError } from "@/lib/wallet";
+import { IdempotencyKeyReusedError, TransferError } from "@/lib/wallet";
 
 const SENDER = { id: 1, email: "sender@example.com", wallet: { id: 11 } };
 const RECIPIENT = { id: 2, email: "recipient@example.com", wallet: { id: 22 } };
@@ -58,50 +46,54 @@ function send({ key = "key-1", amount = 100 }: { key?: string | null; amount?: u
 
 beforeEach(() => {
     vi.resetAllMocks();
-    mocks.redisStore.clear();
     mocks.getSession.mockResolvedValue({ via: "cookie", userId: SENDER.id });
     mocks.limit.mockResolvedValue({ success: true });
     mocks.findUser.mockImplementation(async ({ where }: { where: { id?: number; email?: string } }) =>
         [SENDER, RECIPIENT].find((u) => u.id === where.id || u.email === where.email) ?? null);
-    mocks.executeTransfer.mockResolvedValue("9900");
+    mocks.executeTransfer.mockResolvedValue({ balance: "9900", transactionId: 7 });
 });
 
 describe("idempotency key", () => {
-    it("moves money once, however many times the same request is repeated", async () => {
-        expect((await send()).status).toBe(200);
-        expect((await send()).status).toBe(409);
-        expect((await send()).status).toBe(409);
+    it("goes along with the payment, and the reply names that payment", async () => {
+        const res = await send();
 
-        expect(mocks.executeTransfer).toHaveBeenCalledTimes(1);
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({ success: "9900", transactionId: 7 });
+        expect(mocks.executeTransfer.mock.calls[0][3]).toBe("key-1");
     });
 
-    it("survives a rate-limited retry", async () => {
-        expect((await send()).status).toBe(200);
+    it("answers 422 when the key already belongs to a different payment", async () => {
+        mocks.executeTransfer.mockRejectedValueOnce(new IdempotencyKeyReusedError("Already used"));
+        const res = await send();
 
+        expect(res.status).toBe(422);
+        expect((await res.json()).error).toBe("Already used");
+    });
+
+    it("must not be longer than 255 characters", async () => {
+        expect((await send({ key: "k".repeat(256) })).status).toBe(400);
+        expect(mocks.executeTransfer).not.toHaveBeenCalled();
+        expect((await send({ key: "k".repeat(255) })).status).toBe(200);
+    });
+});
+
+describe("failures", () => {
+    it("moves no money when rate limited", async () => {
         mocks.limit.mockResolvedValueOnce({ success: false });
-        expect((await send()).status).toBe(429);
 
-        expect((await send()).status).toBe(409);
-        expect(mocks.executeTransfer).toHaveBeenCalledTimes(1);
+        expect((await send()).status).toBe(429);
+        expect(mocks.executeTransfer).not.toHaveBeenCalled();
     });
 
-    it("is not used up by a request that was rate limited before it started", async () => {
-        mocks.limit.mockResolvedValueOnce({ success: false });
-        expect((await send()).status).toBe(429);
-
-        expect((await send()).status).toBe(200);
-    });
-
-    it("is released when no money moved, so the user can try again", async () => {
+    it("passes on why a transfer was refused", async () => {
         mocks.executeTransfer.mockRejectedValueOnce(new TransferError("Insufficient balance"));
         const res = await send();
+
         expect(res.status).toBe(400);
         expect((await res.json()).error).toBe("Insufficient balance");
-
-        expect((await send()).status).toBe(200);
     });
 
-    it("is kept after an unexpected error, because the money may have moved", async () => {
+    it("says the outcome is unknown after an unexpected error, without internal details", async () => {
         const log = vi.spyOn(console, "error").mockImplementation(() => {});
         mocks.executeTransfer.mockRejectedValueOnce(new Error("Connection terminated: db.internal"));
         const res = await send();
@@ -111,9 +103,6 @@ describe("idempotency key", () => {
         expect(error).toContain("Check your transactions");
         expect(error).not.toContain("db.internal");
         expect(log).toHaveBeenCalled();
-
-        expect((await send()).status).toBe(409);
-        expect(mocks.executeTransfer).toHaveBeenCalledTimes(1);
     });
 });
 
@@ -121,7 +110,7 @@ describe("idempotency key", () => {
 describe("executeTransfer errors", () => {
     async function runReal(from: number, to: number, amount: number) {
         const { executeTransfer } = await vi.importActual<typeof import("@/lib/wallet")>("@/lib/wallet");
-        return executeTransfer(from, to, new Prisma.Decimal(amount)).catch((err: unknown) => err);
+        return executeTransfer(from, to, new Prisma.Decimal(amount), "key-1").catch((err: unknown) => err);
     }
 
     it("uses TransferError when it refuses a transfer", async () => {
@@ -129,6 +118,7 @@ describe("executeTransfer errors", () => {
         mocks.transaction.mockImplementation(async (run: (tx: unknown) => unknown) => run({
             $queryRaw: vi.fn(),
             wallet: { findUniqueOrThrow: async () => ({ balance: new Prisma.Decimal(5) }), update },
+            transaction: { findUnique: async () => null },
         }));
 
         expect(await runReal(11, 11, 10)).toBeInstanceOf(TransferError);
@@ -174,12 +164,11 @@ describe("amount", () => {
 });
 
 describe("API tokens", () => {
-    it("refuses a read-only token before touching the rate limit, idempotency key or money", async () => {
+    it("refuses a read-only token before touching the rate limit or money", async () => {
         mocks.getSession.mockResolvedValue({ via: "token", userId: SENDER.id, tokenId: 1, scopes: ["read"] });
 
         expect((await send()).status).toBe(403);
         expect(mocks.limit).not.toHaveBeenCalled();
-        expect(mocks.redisStore.size).toBe(0);
         expect(mocks.executeTransfer).not.toHaveBeenCalled();
     });
 });

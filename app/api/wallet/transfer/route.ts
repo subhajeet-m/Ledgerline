@@ -1,12 +1,14 @@
-import { claimIdempotencyKey, releaseIdempotencyKey } from "@/lib/idempotency";
 import { prisma } from "@/lib/prisma";
 import { transferLimiter } from "@/lib/ratelimit";
 import { getSession, requireScope } from "@/lib/session";
 import { transferSchema } from "@/lib/validation/transfer.server.schema";
-import { executeTransfer, TransferError } from "@/lib/wallet";
+import { executeTransfer, IdempotencyKeyReusedError, TransferError } from "@/lib/wallet";
 import { ApiErrorResponse } from "@/types";
 import { NextRequest, NextResponse } from "next/server";
 import z from "zod";
+
+// Room for any ordinary key. It is stored with the payment, so it can't be endless.
+const MAX_KEY_LENGTH = 255;
 
 export async function POST(req: NextRequest){
     const session = await getSession();
@@ -19,14 +21,8 @@ export async function POST(req: NextRequest){
     const idempotencyKey = req.headers.get("Idempotency-key");
     if(!idempotencyKey)
         return NextResponse.json({error: "Missing idempotency-key header"}, {status: 400});
-    const claimKey = `transfer:${session.userId}:${idempotencyKey}`;
-
-    // Only for failures after this request has claimed the key. Before that, the key may belong
-    // to an earlier request that already moved money, and releasing it would let a retry pay twice.
-    const releaseAndFail = async (error: string, status: number)=>{
-        await releaseIdempotencyKey(claimKey);
-        return NextResponse.json({error}, {status});
-    }
+    if(idempotencyKey.length>MAX_KEY_LENGTH)
+        return NextResponse.json({error: "The idempotency-key header is too long"}, {status: 400});
 
     const {success} = await transferLimiter.limit(String(session.userId));
     if(!success)
@@ -42,10 +38,6 @@ export async function POST(req: NextRequest){
         }, {status: 400});
     }
 
-    const keyClaimed = await claimIdempotencyKey(claimKey);
-    if(!keyClaimed)
-        return NextResponse.json({error: "Duplicate request"}, {status: 409});
-
     const recipient = await prisma.user.findUnique({
         where: {
             email:validation.data.recipientMail,
@@ -55,7 +47,7 @@ export async function POST(req: NextRequest){
         },
     });
     if(!recipient || !recipient.wallet)
-        return await releaseAndFail("No account found for this email", 404);
+        return NextResponse.json({error: "No account found for this email"}, {status: 404});
     const sender = await prisma.user.findUnique({
         where: {
             id: session.userId,
@@ -65,24 +57,26 @@ export async function POST(req: NextRequest){
         },
     });
     if(!sender || !sender.wallet)
-        return await releaseAndFail("Wallet doesn't exist for user", 404);
+        return NextResponse.json({error: "Wallet doesn't exist for user"}, {status: 404});
     if(sender.id === recipient.id)
-        return await releaseAndFail("Self transfer is not allowed", 400);
+        return NextResponse.json({error: "Self transfer is not allowed"}, {status: 400});
 
     let transfer;
     try{
-        transfer = await executeTransfer(sender.wallet.id, recipient.wallet.id, validation.data.amount);
+        transfer = await executeTransfer(sender.wallet.id, recipient.wallet.id, validation.data.amount, idempotencyKey);
     }
     catch(err){
+        if(err instanceof IdempotencyKeyReusedError)
+            return NextResponse.json({error: err.message}, {status: 422});
         if(err instanceof TransferError)
-            return await releaseAndFail(err.message, 400);
+            return NextResponse.json({error: err.message}, {status: 400});
 
-        // Outcome unknown: the money may have moved, so the key stays claimed to block a retry.
+        // Outcome unknown: the money may have moved. Repeating the request with the same key is still safe.
         console.error("Transfer failed unexpectedly", err);
         return NextResponse.json({
             error: "We couldn't confirm this transfer. Check your transactions before trying again."
         }, {status: 500});
     }
 
-    return NextResponse.json({success: transfer}, {status: 200});
+    return NextResponse.json({success: transfer.balance, transactionId: transfer.transactionId}, {status: 200});
 }
