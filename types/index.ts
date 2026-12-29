@@ -33,3 +33,16 @@ export type ApiTokenItem = {
     lastUsedAt: string | null;
     expiresAt: string;
 };
+
+export type ChatMessage = {
+    role: "user" | "assistant";
+    text: string;
+};
+
+// A transfer the chat asked for. It waits on the Pending page like any other request.
+export type ChatProposal = {
+    id: number;
+    recipientName: string;
+    recipientWalletId: number;
+    amount: string;
+};

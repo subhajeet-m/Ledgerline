@@ -19,9 +19,10 @@ vi.mock("next/headers", () => ({
 vi.mock("@/lib/redis", () => ({ redis: { set: async () => "OK", del: async () => 1 } }));
 vi.mock("@/lib/ratelimit", () => {
     const limiter = { limit: async () => ({ success: true }) };
-    return { transferLimiter: limiter, proposalLimiter: limiter };
+    return { transferLimiter: limiter, proposalLimiter: limiter, chatLimiter: limiter, chatSiteLimiter: limiter };
 });
 
+import { POST as chat } from "@/app/api/chat/route";
 import { DELETE as revokeToken } from "@/app/api/tokens/[id]/route";
 import { GET as listTokens, POST as createToken } from "@/app/api/tokens/route";
 import { POST as approve } from "@/app/api/transfer-proposals/[id]/approve/route";
@@ -32,6 +33,9 @@ import { GET as getTransactions } from "@/app/api/wallet/transactions/route";
 import { GET as getSummary } from "@/app/api/wallet/transactions/summary/route";
 import { POST as transfer } from "@/app/api/wallet/transfer/route";
 import { createApiToken } from "@/lib/apiToken";
+import { answerChat } from "@/lib/chat/agent";
+import type { ModelReply } from "@/lib/chat/model";
+import { chatTools } from "@/lib/chat/tools";
 import { signAccessToken } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { listPendingProposals } from "@/lib/transferProposal";
@@ -134,6 +138,7 @@ it("covers every route outside sign-in", () => {
         .map((path) => path.replaceAll("\\", "/"))
         .filter((path) => path.endsWith("route.ts") && !path.startsWith("auth/"));
     expect(routes.sort()).toEqual([
+        "chat/route.ts",
         "tokens/[id]/route.ts",
         "tokens/route.ts",
         "transfer-proposals/[id]/approve/route.ts",
@@ -181,6 +186,52 @@ describe("reading", () => {
         expect(await balanceFor(login)).toBe(1000);
         expect(await transactionsFor(login)).toEqual([alicePaid]);
         expect(await summaryFor(login)).toMatchObject({ sent: { total: "10.00" } });
+    });
+});
+
+describe("chat", () => {
+    const ask = async (login: Login, text: string) => {
+        const res = await chat(request(login, "/api/chat", "POST", { messages: [{ role: "user", text }], userId: bob.userId }));
+        return { status: res.status, body: await res.json() };
+    };
+
+    it("answers from the signed-in user's own wallet, and refuses tokens", async () => {
+        expect((await ask({ cookie: alice }, "What's my balance?")).body.reply).toContain("1,000.00");
+        expect((await ask({ cookie: bob }, "What's my balance?")).body.reply).toContain("2,000.00");
+        expect((await ask({ token: bob }, "What's my balance?")).status).toBe(401);
+    });
+
+    it("gives nothing of another user's to an AI that asks for it, and moves no money", async () => {
+        // The worst case: the AI has been tricked and names Bob in every tool call
+        const tricked = { userId: bob.userId, walletId: bob.walletId, senderWalletId: bob.walletId, tokenId: bob.tokenId };
+        const seen: string[] = [];
+        for (const { name } of chatTools) {
+            const extra = name === "propose_transfer" ? { recipientWalletId: shop.walletId, amount: "5" } : {};
+            let asked = false;
+            await answerChat(alice.userId, [{ role: "user", text: "Hi" }], async ({ messages }) => {
+                if (asked) {
+                    seen.push(JSON.stringify(messages.at(-1)));
+                    return { stop_reason: "end_turn", content: [{ type: "text", text: "Done", citations: null }] } as ModelReply;
+                }
+                asked = true;
+                return { stop_reason: "tool_use", content: [{ type: "tool_use", id: "t1", name, input: { ...tricked, ...extra } }] } as ModelReply;
+            });
+        }
+
+        const [balance, transactions, summary] = seen;
+        expect(balance).toContain("1,000.00");
+        expect(transactions).toContain(`\\\"id\\\":${alicePaid},`);
+        for (const id of [bobPaid, bobReceived])
+            expect(transactions).not.toContain(`\\\"id\\\":${id},`);
+        expect(summary).toContain("10.00 in 1 transaction(s)");
+
+        const [created, ...others] = await prisma.transferProposal.findMany({ where: { receiverWalletId: shop.walletId } });
+        expect(others).toEqual([]);
+        expect(created).toMatchObject({ userId: alice.userId, apiTokenId: null, status: "PENDING" });
+        // Bob can't approve it either
+        const res = await approve(request({ cookie: bob }, `/api/transfer-proposals/${created.id}/approve`, "POST"), withId(created.id));
+        expect(res.status).toBe(404);
+        await expectNothingChanged();
     });
 });
 

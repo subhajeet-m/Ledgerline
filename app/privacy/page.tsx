@@ -38,11 +38,23 @@ export default function PrivacyPage(){
                 providers.
             </p>
 
+            <h2 className="text-lg font-semibold text-foreground">Chat assistant</h2>
+            <p>
+                If you use the chat, your messages and the wallet details needed to answer them
+                (such as your balance, transaction amounts, dates, and the names of people you
+                have paid) are sent to Anthropic, which runs the AI model. Ledgerline does not
+                store the conversation: it stays in your browser tab until you reload or close it.
+                Transfer requests you make in the chat are saved.
+            </p>
+
             <h2 className="text-lg font-semibold text-foreground">Analytics</h2>
             <p>
-                Ledgerline does not currently use any analytics or third-party tracking
-                scripts. If this changes in the future, this page will be updated to reflect
-                it before any such tool is added.
+                Ledgerline uses Vercel Web Analytics to count page views. For each view it records
+                the page address, the time, the page you came from, your approximate location
+                (country, region, and city), and your browser, operating system, and device type.
+                It uses no third-party cookies. Visitors are told apart by a code made from the
+                request, not by name or account, and each visit&apos;s session is discarded after
+                24 hours. These records are not linked to your Ledgerline account.
             </p>
 
             <h2 className="text-lg font-semibold text-foreground">Contact</h2>

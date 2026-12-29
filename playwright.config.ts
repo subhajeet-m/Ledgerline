@@ -30,6 +30,8 @@ export default defineConfig({
         command: "npm run dev",
         url: "http://localhost:3000",
         reuseExistingServer: true,
+        // Keeps the chat on its script, so tests never pay for AI. A server that is already running keeps its own setting.
+        env: { ANTHROPIC_API_KEY: "" },
         // Turbopack compiles routes on first request, not at server start —
         // this machine's dev filesystem has been flagged slow by Next.js
         // itself ("Slow filesystem detected"), so the first real request
