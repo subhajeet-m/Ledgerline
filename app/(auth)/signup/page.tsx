@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
@@ -18,7 +18,6 @@ export default function SignupForm(){
     const {
         register,
         handleSubmit,
-        watch,
         setError,
         formState: {errors, isSubmitting}
     } = useForm<SignupType>({
@@ -28,14 +27,6 @@ export default function SignupForm(){
 
     const router = useRouter();
     const [formError, setFormError] = useState<string | null>(null);
-    const name = watch("name");
-    const email = watch("email");
-    const password = watch("password");
-    const confirmPassword = watch("confirmPassword");
-
-    useEffect(() => {
-        setFormError(null);
-    }, [name, email, password, confirmPassword]);
 
     const onSubmit = async (data: SignupType)=>{
         setFormError(null);
@@ -72,7 +63,7 @@ export default function SignupForm(){
     }
 
     return (
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
+        <form onSubmit={handleSubmit(onSubmit)} onChange={()=>setFormError(null)} className="space-y-3.5">
             <Heading title="Create your account" />
             <SubHeading subheading="You start with ₹10,000 of demo money. It isn't real and can't be withdrawn." />
 

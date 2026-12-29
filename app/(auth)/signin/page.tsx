@@ -18,7 +18,6 @@ export default function SigninForm(){
     const {
         register,
         handleSubmit,
-        watch,
         setError,
         formState: {errors, isSubmitting}
     } = useForm<SigninType>({
@@ -28,12 +27,6 @@ export default function SigninForm(){
     const router = useRouter();
     const searchParams = useSearchParams();
     const [formError, setFormError] = useState<string | null>(null);
-    const email = watch("email");
-    const password = watch("password");
-
-    useEffect(() => {
-        setFormError(null);
-    }, [email, password]);
 
     useEffect(() => {
         const error = searchParams.get("error");
@@ -81,7 +74,7 @@ export default function SigninForm(){
     }
 
     return (
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
+        <form onSubmit={handleSubmit(onSubmit)} onChange={()=>setFormError(null)} className="space-y-3.5">
             <Heading title="Sign in" />
             <SubHeading subheading="Welcome back."/>
             {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
