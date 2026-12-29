@@ -1,3 +1,7 @@
+// Every date is shown in India time. A fixed zone also keeps server and browser output identical,
+// which React needs when it hydrates.
+export const TIME_ZONE = "Asia/Kolkata";
+
 type DecimalLike = { toNumber: () => number };
 
 function isDecimalLike(value: unknown): value is DecimalLike {

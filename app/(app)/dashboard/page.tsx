@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session"
 import { notFound } from "next/navigation";
-import { formatINR } from "@/lib/format";
+import { formatINR, TIME_ZONE } from "@/lib/format";
 import Link from "next/link";
 import { ArrowRight, ArrowRightLeft, Clock } from "lucide-react";
 import ActivityRow from "@/components/ActivityRow";
@@ -9,7 +9,6 @@ import Heading from "@/components/Heading";
 import { listPendingProposals } from "@/lib/transferProposal";
 
 const RECENT = 5;
-const TIME_ZONE = "Asia/Kolkata";
 const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
 
 // Months start at midnight in India, the same as the date filters in the API

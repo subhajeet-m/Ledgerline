@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTransactions } from "@/hooks/useTransactions";
-import { formatINR } from "@/lib/format";
+import { formatINR, TIME_ZONE } from "@/lib/format";
 import { Transactions } from "@/types";
 import { ArrowUpRight, ArrowDownLeft, Loader2 } from "lucide-react";
 import {
@@ -26,7 +26,7 @@ function getTxDetails(tx: Transactions, walletId: number) {
     return {
         isOutGoing,
         otherParty,
-        time: date.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+        time: date.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE }),
         fullDate: date.toLocaleString("en-IN", {
             day: "numeric",
             month: "short",
@@ -34,6 +34,7 @@ function getTxDetails(tx: Transactions, walletId: number) {
             hour: "2-digit",
             minute: "2-digit",
             second: "2-digit",
+            timeZone: TIME_ZONE,
         }),
     };
 }
@@ -63,6 +64,7 @@ export default function TransactionList({initialTransfer, initialNextCursor, wal
             day: "numeric",
             month: "short",
             year: "numeric",
+            timeZone: TIME_ZONE,
         });
         const last = groups[groups.length - 1];
         if (last && last.label === label) {
@@ -84,23 +86,25 @@ export default function TransactionList({initialTransfer, initialNextCursor, wal
                             const { isOutGoing, otherParty, time } = getTxDetails(tx, walletId);
 
                             return (
-                                <div
+                                <button
                                 key={tx.id}
+                                type="button"
+                                aria-haspopup="dialog"
                                 onClick={()=>setSelected(tx)}
-                                className="flex items-center justify-between gap-3 p-3 sm:p-4 cursor-pointer hover:bg-muted/60 transition-colors"
+                                className="flex w-full items-center justify-between gap-3 p-3 text-left sm:p-4 cursor-pointer hover:bg-muted/60 transition-colors first:rounded-t-xl last:rounded-b-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                                 >
-                                    <div className="space-y-1 min-w-0">
-                                        <p className="text-sm text-muted-foreground truncate">
+                                    <span className="block space-y-1 min-w-0">
+                                        <span className="block text-sm text-muted-foreground truncate">
                                             {isOutGoing? "Sent to ":"Received from "}
                                             <span className="font-semibold text-foreground">{otherParty}</span>
-                                        </p>
-                                        <p className="text-xs text-muted-foreground">{time}</p>
-                                    </div>
-                                    <p className={`flex items-center gap-1 shrink-0 text-base sm:text-lg font-bold ${isOutGoing? "text-foreground":"text-positive"}`}>
+                                        </span>
+                                        <span className="block text-xs text-muted-foreground">{time}</span>
+                                    </span>
+                                    <span className={`flex items-center gap-1 shrink-0 text-base sm:text-lg font-bold ${isOutGoing? "text-foreground":"text-positive"}`}>
                                         {isOutGoing? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownLeft className="w-4 h-4" />}
                                         {isOutGoing? "-":"+"}{formatINR(tx.amount)}
-                                    </p>
-                                </div>
+                                    </span>
+                                </button>
                             )
                         })}
                     </div>

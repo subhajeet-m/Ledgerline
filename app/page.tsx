@@ -40,7 +40,7 @@ export default async function Home(){
                 </nav>
             </header>
 
-            <main>
+            <main id="main" tabIndex={-1} className="outline-none">
                 <section className="mx-auto grid w-full max-w-6xl items-center gap-14 px-5 pb-20 pt-12 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:gap-10 lg:pb-28 lg:pt-20">
                     <div>
                         <h1 className="text-balance text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">

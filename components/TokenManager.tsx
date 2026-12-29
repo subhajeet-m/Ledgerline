@@ -19,6 +19,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { TIME_ZONE } from "@/lib/format";
 import { mcpSetup } from "@/lib/mcpSetup";
 import { createTokenSchema, CreateTokenType } from "@/lib/validation/token.schema";
 import { ApiErrorResponse, ApiTokenItem } from "@/types";
@@ -26,13 +27,12 @@ import { ApiErrorResponse, ApiTokenItem } from "@/types";
 const SESSION_EXPIRED = "Your session has expired. Reload the page and try again.";
 const CONNECTION_FAILED = "Couldn't reach Ledgerline. Check your connection and try again.";
 
-// The fixed time zone keeps server and browser output identical, which React needs when it hydrates
 const formatDate = (iso: string)=>
     new Date(iso).toLocaleDateString("en-IN", {
         day: "numeric",
         month: "short",
         year: "numeric",
-        timeZone: "Asia/Kolkata",
+        timeZone: TIME_ZONE,
     });
 
 const statusStyles: Record<ApiTokenItem["status"], string> = {
