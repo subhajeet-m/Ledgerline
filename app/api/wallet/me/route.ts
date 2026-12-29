@@ -1,5 +1,5 @@
-import { prisma } from "@/lib/prisma";
 import { getSession, requireScope } from "@/lib/session";
+import { getBalance } from "@/lib/walletQueries";
 import { NextResponse } from "next/server";
 
 export async function GET(){
@@ -10,11 +10,9 @@ export async function GET(){
     if(denied)
         return denied;
 
-    const wallet = await prisma.wallet.findUnique({where: {userId: session.userId}});
-    if(!wallet)
+    const balance = await getBalance(session.userId);
+    if(balance===null)
         return NextResponse.json({error: "Wallet doesn't exist for user"}, {status: 500});
 
-    return NextResponse.json({
-        balance: wallet.balance,
-    });
+    return NextResponse.json({balance});
 }
